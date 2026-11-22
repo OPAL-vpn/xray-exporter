@@ -305,9 +305,9 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "avg by (instance, config) (avg_over_time(xray_dns_up{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"}[15m]))",
+          "expr": "avg by (${group_by.overview:raw}) (avg_over_time(xray_dns_up{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"}[15m]))",
           "refId": "A",
-          "legendFormat": "{{instance}} {{config}}"
+          "legendFormat": "__auto"
         }
       ],
       "title": "Tunnel DNS up ratio 15m",
@@ -371,78 +371,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "avg by (instance, config) (avg_over_time(xray_probe_up{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"}[15m]))",
+          "expr": "avg by (${group_by.overview:raw}) (avg_over_time(xray_probe_up{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"}[15m]))",
           "refId": "A",
-          "legendFormat": "{{instance}} {{config}}"
+          "legendFormat": "__auto"
         }
       ],
       "title": "Probe success ratio 15m",
-      "type": "timeseries"
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "axisPlacement": "auto",
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          },
-          "mappings": [],
-          "min": 0,
-          "noValue": "—",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "unit": "percentunit"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 12,
-        "w": 24,
-        "x": 0,
-        "y": 19
-      },
-      "options": {
-        "legend": {
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ],
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "avg by (config) (avg_over_time(xray_probe_up{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"}[15m]))",
-          "refId": "A",
-          "legendFormat": "{{config}}"
-        }
-      ],
-      "title": "Probe success ratio 15m: average per config",
       "type": "timeseries"
     },
     {
@@ -451,7 +385,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 31
+        "y": 19
       },
       "panels": [],
       "title": "Performance",
@@ -462,7 +396,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Mean over the selected targets and configs, per node. Raw per-target series remain below. Last successful values only; read with the success ratio above.",
+      "description": "Time to first HTTP response byte. Timing samples retain the last successful value; read alongside the probe success ratio.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -493,7 +427,7 @@
         "h": 12,
         "w": 8,
         "x": 0,
-        "y": 32
+        "y": 20
       },
       "options": {
         "legend": {
@@ -517,12 +451,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "avg by (instance) (xray_probe_ttfb_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"})",
+          "expr": "avg by (${group_by.series:raw}) (xray_probe_ttfb_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"})",
           "refId": "A",
-          "legendFormat": "{{instance}}"
+          "legendFormat": "__auto"
         }
       ],
-      "title": "TTFB: average per node",
+      "title": "TTFB",
       "type": "timeseries"
     },
     {
@@ -530,7 +464,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Mean over the selected targets and configs, per node. Raw per-target series remain below. Last successful values only; read with the success ratio above.",
+      "description": "Round-trip time of the separate tunnel DNS probe. Timing samples retain the last successful value; read alongside the tunnel DNS success ratio.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -561,7 +495,7 @@
         "h": 12,
         "w": 8,
         "x": 8,
-        "y": 32
+        "y": 20
       },
       "options": {
         "legend": {
@@ -585,12 +519,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "avg by (instance) (xray_dns_lookup_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"})",
+          "expr": "avg by (${group_by.series:raw}) (xray_dns_lookup_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"})",
           "refId": "A",
-          "legendFormat": "{{instance}}"
+          "legendFormat": "__auto"
         }
       ],
-      "title": "DNS lookup: average per node",
+      "title": "Tunnel DNS lookup",
       "type": "timeseries"
     },
     {
@@ -598,7 +532,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Mean over the selected targets and configs, per node. Raw per-target series remain below. Last successful values only; read with the success ratio above.",
+      "description": "Time to complete the HTTP request, including the response body. Timing samples retain the last successful value; read alongside the probe success ratio.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -629,7 +563,7 @@
         "h": 12,
         "w": 8,
         "x": 16,
-        "y": 32
+        "y": 20
       },
       "options": {
         "legend": {
@@ -653,12 +587,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "avg by (instance) (xray_probe_total_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"})",
+          "expr": "avg by (${group_by.series:raw}) (xray_probe_total_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"})",
           "refId": "A",
-          "legendFormat": "{{instance}}"
+          "legendFormat": "__auto"
         }
       ],
-      "title": "Total request: average per node",
+      "title": "Total request time",
       "type": "timeseries"
     },
     {
@@ -666,7 +600,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Tunnel DNS round trip as a share of TTFB. Rising means name resolution, not transfer, is degrading. Address-literal targets have no DNS series and skew the ratio low.",
+      "description": "Mean tunnel DNS round-trip time divided by mean TTFB for the selected grouping. DNS is measured separately, so this ratio is not a breakdown of TTFB.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -697,7 +631,7 @@
         "h": 10,
         "w": 12,
         "x": 0,
-        "y": 44
+        "y": 32
       },
       "options": {
         "legend": {
@@ -721,12 +655,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "avg by (instance) (xray_dns_lookup_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"}) / avg by (instance) (xray_probe_ttfb_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"})",
+          "expr": "avg by (${group_by.series:raw}) (xray_dns_lookup_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"}) / avg by (${group_by.series:raw}) (xray_probe_ttfb_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"})",
           "refId": "A",
-          "legendFormat": "{{instance}}"
+          "legendFormat": "__auto"
         }
       ],
-      "title": "DNS share of TTFB",
+      "title": "DNS-to-TTFB ratio",
       "type": "timeseries"
     },
     {
@@ -734,7 +668,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Total request time minus TTFB: time spent receiving the body, averaged per node.",
+      "description": "Time spent receiving the response body: total HTTP request time minus TTFB, computed for each probe before grouping.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -765,7 +699,7 @@
         "h": 10,
         "w": 12,
         "x": 12,
-        "y": 44
+        "y": 32
       },
       "options": {
         "legend": {
@@ -789,12 +723,12 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "avg by (instance) (xray_probe_total_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"} - xray_probe_ttfb_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"})",
+          "expr": "avg by (${group_by.series:raw}) (xray_probe_total_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"} - xray_probe_ttfb_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"})",
           "refId": "A",
-          "legendFormat": "{{instance}}"
+          "legendFormat": "__auto"
         }
       ],
-      "title": "Body transfer: average per node",
+      "title": "Body transfer time",
       "type": "timeseries"
     },
     {
@@ -803,7 +737,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 54
+        "y": 42
       },
       "panels": [],
       "title": "Reachability",
@@ -831,7 +765,7 @@
         "h": 18,
         "w": 24,
         "x": 0,
-        "y": 55
+        "y": 43
       },
       "options": {
         "cellHeight": "sm",
@@ -912,7 +846,7 @@
         "h": 18,
         "w": 12,
         "x": 0,
-        "y": 73
+        "y": 61
       },
       "options": {
         "legend": {
@@ -980,7 +914,7 @@
         "h": 18,
         "w": 12,
         "x": 12,
-        "y": 73
+        "y": 61
       },
       "options": {
         "legend": {
@@ -1065,7 +999,7 @@
         "h": 24,
         "w": 12,
         "x": 0,
-        "y": 91
+        "y": 79
       },
       "options": {
         "legend": {
@@ -1146,7 +1080,7 @@
         "h": 24,
         "w": 12,
         "x": 12,
-        "y": 91
+        "y": 79
       },
       "options": {
         "legend": {
@@ -1180,7 +1114,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 115
+        "y": 103
       },
       "panels": [],
       "title": "Targets",
@@ -1282,7 +1216,7 @@
         "h": 18,
         "w": 24,
         "x": 0,
-        "y": 116
+        "y": 104
       },
       "options": {
         "cellHeight": "sm",
@@ -1409,7 +1343,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 134
+        "y": 122
       },
       "options": {
         "cellHeight": "sm",
@@ -1542,7 +1476,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 142
+        "y": 130
       },
       "interval": "1m",
       "options": {
@@ -1631,7 +1565,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 154
+        "y": 142
       },
       "interval": "1m",
       "options": {
@@ -1660,213 +1594,12 @@
       "type": "state-timeline"
     },
     {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "axisPlacement": "auto",
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          },
-          "mappings": [],
-          "min": 0,
-          "noValue": "—",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 21,
-        "w": 8,
-        "x": 0,
-        "y": 166
-      },
-      "options": {
-        "legend": {
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ],
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "xray_probe_ttfb_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"}",
-          "refId": "A",
-          "legendFormat": "{{instance}} {{config}} {{target}}"
-        }
-      ],
-      "title": "TTFB",
-      "type": "timeseries",
-      "description": "Absent until the first successful probe."
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "axisPlacement": "auto",
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          },
-          "mappings": [],
-          "min": 0,
-          "noValue": "—",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 21,
-        "w": 8,
-        "x": 8,
-        "y": 166
-      },
-      "options": {
-        "legend": {
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ],
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "xray_probe_total_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"}",
-          "refId": "A",
-          "legendFormat": "{{instance}} {{config}} {{target}}"
-        }
-      ],
-      "title": "Total request time",
-      "type": "timeseries",
-      "description": "Absent until the first successful probe."
-    },
-    {
-      "datasource": {
-        "type": "prometheus",
-        "uid": "${datasource}"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "custom": {
-            "axisPlacement": "auto",
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "lineWidth": 1,
-            "showPoints": "never",
-            "spanNulls": false
-          },
-          "mappings": [],
-          "min": 0,
-          "noValue": "—",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "text",
-                "value": null
-              }
-            ]
-          },
-          "unit": "s"
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 21,
-        "w": 8,
-        "x": 16,
-        "y": 166
-      },
-      "options": {
-        "legend": {
-          "calcs": [
-            "lastNotNull",
-            "max"
-          ],
-          "displayMode": "table",
-          "placement": "bottom",
-          "showLegend": true
-        },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
-        }
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "${datasource}"
-          },
-          "expr": "xray_dns_lookup_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$target\"}",
-          "refId": "A",
-          "legendFormat": "{{instance}} {{config}} {{target}}"
-        }
-      ],
-      "title": "Tunnel DNS lookup",
-      "type": "timeseries",
-      "description": "Absent until the first successful DNS response."
-    },
-    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 187
+        "y": 154
       },
       "panels": [],
       "title": "Resolvers",
@@ -1968,7 +1701,7 @@
         "h": 15,
         "w": 12,
         "x": 0,
-        "y": 188
+        "y": 155
       },
       "options": {
         "cellHeight": "sm",
@@ -2070,7 +1803,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 203
+        "y": 170
       },
       "options": {
         "cellHeight": "sm",
@@ -2155,7 +1888,7 @@
         "h": 21,
         "w": 12,
         "x": 12,
-        "y": 188
+        "y": 155
       },
       "options": {
         "legend": {
@@ -2178,14 +1911,14 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "xray_resolver_lookup_seconds{instance=~\"$instance\",config=~\"$config\"}",
+          "expr": "avg by (${group_by.overview:raw}, resolver, transport) (xray_resolver_lookup_seconds{instance=~\"$instance\",config=~\"$config\"})",
           "refId": "A",
-          "legendFormat": "{{resolver}} {{transport}}"
+          "legendFormat": "__auto"
         }
       ],
       "title": "Resolver latency",
       "type": "timeseries",
-      "description": "Absent until the first successful resolver query."
+      "description": "Absent until the first successful resolver query. Resolver and transport stay separate in every grouping."
     },
     {
       "collapsed": false,
@@ -2193,7 +1926,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 209
+        "y": 176
       },
       "panels": [],
       "title": "Config",
@@ -2238,7 +1971,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 210
+        "y": 177
       },
       "options": {
         "cellHeight": "sm",
@@ -2318,7 +2051,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 218
+        "y": 185
       },
       "panels": [],
       "title": "UDP quality",
@@ -2355,7 +2088,7 @@
         "h": 6,
         "w": 8,
         "x": 0,
-        "y": 219
+        "y": 186
       },
       "options": {
         "colorMode": "value",
@@ -2418,7 +2151,7 @@
         "h": 6,
         "w": 8,
         "x": 8,
-        "y": 219
+        "y": 186
       },
       "options": {
         "colorMode": "value",
@@ -2481,7 +2214,7 @@
         "h": 6,
         "w": 8,
         "x": 16,
-        "y": 219
+        "y": 186
       },
       "options": {
         "colorMode": "value",
@@ -2518,7 +2251,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Share of the burst's datagrams that got no reply. Above ~1-2 % call quality audibly degrades.",
+      "description": "Share of the burst’s datagrams that got no reply. Above ~1–2% call quality audibly degrades. Idle and under-load probes stay separate.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -2550,7 +2283,7 @@
         "h": 12,
         "w": 12,
         "x": 0,
-        "y": 225
+        "y": 192
       },
       "options": {
         "legend": {
@@ -2573,8 +2306,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "xray_udp_loss_ratio{instance=~\"$instance\",config=~\"$config\",target=~\"$udp_target\"}",
-          "legendFormat": "{{instance}} {{config}} {{target}} {{load}}",
+          "expr": "avg by (${group_by.series:raw}, load) (xray_udp_loss_ratio{instance=~\"$instance\",config=~\"$config\",target=~\"$udp_target\"})",
+          "legendFormat": "__auto",
           "refId": "A"
         }
       ],
@@ -2586,7 +2319,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Median round trip of the replies in the last burst; absent until a burst gets an answer.",
+      "description": "Median round trip of the replies in each burst; absent until a burst gets an answer. Grouped views show the mean of the burst medians.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -2617,7 +2350,7 @@
         "h": 12,
         "w": 12,
         "x": 12,
-        "y": 225
+        "y": 192
       },
       "options": {
         "legend": {
@@ -2640,8 +2373,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "xray_udp_rtt_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$udp_target\"} * 1000",
-          "legendFormat": "{{instance}} {{config}} {{target}} {{load}}",
+          "expr": "avg by (${group_by.series:raw}, load) (xray_udp_rtt_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$udp_target\"}) * 1000",
+          "legendFormat": "__auto",
           "refId": "A"
         }
       ],
@@ -2653,7 +2386,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Maximum round trip of the replies. Far above the median with low loss is the XUDP stall signature: carrier retransmit pauses, felt as rubber-banding.",
+      "description": "Maximum round trip of the replies in each burst. In Detailed view, spikes far above the median with low loss can indicate retransmit stalls. Grouped views show the mean of the burst maxima.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -2684,7 +2417,7 @@
         "h": 12,
         "w": 8,
         "x": 0,
-        "y": 237
+        "y": 204
       },
       "options": {
         "legend": {
@@ -2707,8 +2440,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "xray_udp_rtt_max_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$udp_target\"} * 1000",
-          "legendFormat": "{{instance}} {{config}} {{target}} {{load}}",
+          "expr": "avg by (${group_by.series:raw}, load) (xray_udp_rtt_max_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$udp_target\"}) * 1000",
+          "legendFormat": "__auto",
           "refId": "A"
         }
       ],
@@ -2751,7 +2484,7 @@
         "h": 12,
         "w": 8,
         "x": 8,
-        "y": 237
+        "y": 204
       },
       "options": {
         "legend": {
@@ -2774,8 +2507,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "xray_udp_jitter_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$udp_target\"} * 1000",
-          "legendFormat": "{{instance}} {{config}} {{target}} {{load}}",
+          "expr": "avg by (${group_by.series:raw}, load) (xray_udp_jitter_seconds{instance=~\"$instance\",config=~\"$config\",target=~\"$udp_target\"}) * 1000",
+          "legendFormat": "__auto",
           "refId": "A"
         }
       ],
@@ -2818,7 +2551,7 @@
         "h": 12,
         "w": 8,
         "x": 16,
-        "y": 237
+        "y": 204
       },
       "options": {
         "legend": {
@@ -2841,8 +2574,8 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "xray_tcp_seconds{instance=~\"$instance\",config=~\"$config\"} * 1000",
-          "legendFormat": "{{instance}} {{config}} {{target}}",
+          "expr": "avg by (${group_by.series:raw}) (xray_tcp_seconds{instance=~\"$instance\",config=~\"$config\"}) * 1000",
+          "legendFormat": "__auto",
           "refId": "A"
         }
       ],
@@ -2864,6 +2597,24 @@
         "name": "datasource",
         "query": "prometheus",
         "type": "datasource"
+      },
+      {
+        "current": {
+          "selected": true,
+          "text": "Detailed",
+          "value": "detailed"
+        },
+        "description": "Detailed keeps the probe breakdown. Node and Config average the selected series at each point. Diagnostic panels are unchanged.",
+        "hide": 0,
+        "includeAll": false,
+        "label": "Group by",
+        "multi": false,
+        "name": "group_by",
+        "options": [],
+        "query": "[{\"value\":\"detailed\",\"text\":\"Detailed\",\"series\":\"instance, config, target\",\"overview\":\"instance, config\"},{\"value\":\"node\",\"text\":\"Node\",\"series\":\"instance\",\"overview\":\"instance\"},{\"value\":\"config\",\"text\":\"Config\",\"series\":\"config\",\"overview\":\"config\"}]",
+        "skipUrlSync": false,
+        "type": "custom",
+        "valuesFormat": "json"
       },
       {
         "allValue": ".*",

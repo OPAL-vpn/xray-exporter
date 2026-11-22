@@ -1,10 +1,10 @@
 # Grafana dashboard
 
-`dashboard.json` is importable as-is. Every panel reads its Prometheus through
-the `datasource` template variable, so no UID is baked in and no `__inputs`
-prompt is needed.
+`dashboard.json` is importable as-is. Every panel uses the `datasource` variable, so no Prometheus UID is baked in and no `__inputs` prompt is needed. The **Group by** dropdown uses multi-property variables (Grafana 13, or Grafana 12.4 with `multiPropsVariables` enabled).
 
 ## Variables
+
+**Group by** switches the Overview, Performance, Resolver latency, and UDP quality charts between **Detailed** (default), **Node**, and **Config**. Node and Config average the selected series at each point. UDP idle and under-load probes stay separate, as do resolver names and transports. Status cards, tables, timelines, and direct reachability checks are unchanged.
 
 `instance` → `config` → `target`, all multi-select with `All` as the default and
 `.*` as the all-value, so the `=~` filters match every series when nothing is
@@ -19,6 +19,7 @@ a time, so one selector drives the whole dashboard.
 | Variable | Source |
 |---|---|
 | `datasource` | any Prometheus datasource |
+| `group_by` | Detailed, Node, or Config |
 | `instance` | `label_values(xray_config_running, instance)` |
 | `config` | `label_values(xray_config_running{instance=~"$instance"}, config)` |
 | `target` | `label_values(xray_probe_up{instance=~"$instance",config=~"$config"}, target)` |
@@ -28,8 +29,7 @@ a time, so one selector drives the whole dashboard.
 
 1. Grafana → Dashboards → New → Import.
 2. Upload `dashboard.json` (or paste it into the JSON box).
-3. Pick a folder and the Prometheus datasource when prompted; the dashboard's
-   own `datasource` variable can switch it afterwards.
+3. Pick a folder, then select your Prometheus datasource using the dashboard's `datasource` variable.
 
 ## Provisioning
 
@@ -55,13 +55,13 @@ Prometheus lives elsewhere.
 
 | Row | Panels |
 |---|---|
-| Overview | configs up, cycle age, config fetch age, 15m probe success ratio per node and averaged per config, 15m tunnel DNS up ratio |
-| Performance | TTFB, DNS lookup and total request averages per node, DNS share of TTFB, body transfer |
+| Overview | configs up, cycle age, config fetch age, 15m probe success and tunnel DNS up ratios |
+| Performance | TTFB, tunnel DNS lookup, total request time, DNS-to-TTFB ratio, body transfer time |
 | Reachability | egress network table, direct controls share up, entry TCP share reachable, per-node detail timelines for controls and entry TCP, paginated |
-| Targets | target success table, failing targets table and timeline, HTTP status timeline, TTFB, total request time, tunnel DNS lookup |
+| Targets | target success table, failing targets table and timeline, HTTP status timeline |
 | Resolvers | resolver success table, failing resolvers table, resolver latency |
 | Config | config health table |
-| UDP quality | UDP and TCP targets up, UDP loss ratio, UDP RTT, UDP RTT max, UDP jitter, TCP connect time |
+| UDP quality | UDP and TCP targets up, under-load generator status, UDP loss ratio, UDP RTT, UDP RTT max, UDP jitter, TCP connect time |
 
 Latency series are absent until the first successful measurement, so those
 panels render empty rather than zero: `spanNulls` is off and every panel has a
