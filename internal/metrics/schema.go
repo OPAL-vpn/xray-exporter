@@ -58,10 +58,10 @@ var (
 		"Whether the target certificate chained to a trusted root and matched the host.",
 		"config", "target")
 	probeTTFB = newMetricDef("probe_ttfb_seconds",
-		"Time to the first response byte of the last successful probe.",
+		"Time to the first response byte of the last probe; absent when it failed.",
 		"config", "target")
 	probeTotal = newMetricDef("probe_total_seconds",
-		"Full request time of the last successful probe.",
+		"Full request time of the last probe; absent when it failed.",
 		"config", "target")
 	targetTimestamp = newMetricDef("target_timestamp_seconds",
 		"When the target's DNS and HTTPS pair last completed.",
@@ -70,13 +70,13 @@ var (
 		"Whether the tunnel DNS lookup got an answer.",
 		"config", "target")
 	dnsLookup = newMetricDef("dns_lookup_seconds",
-		"Round trip of the last successful tunnel DNS lookup.",
+		"Round trip of the last tunnel DNS lookup; absent when it failed.",
 		"config", "target")
 	resolverUp = newMetricDef("resolver_up",
 		"Whether the DoH or DoT resolver answered through the tunnel.",
 		"config", "resolver", "transport")
 	resolverLookup = newMetricDef("resolver_lookup_seconds",
-		"Round trip of the last successful resolver query.",
+		"Round trip of the last resolver query; absent when it failed.",
 		"config", "resolver", "transport")
 	resolverTimestamp = newMetricDef("resolver_timestamp_seconds",
 		"When the resolver was last attempted.",
@@ -122,28 +122,28 @@ var (
 		"Whether a direct control probe succeeded, outside any tunnel.",
 		"kind", "name", "class")
 	controlSeconds = newMetricDef("control_seconds",
-		"Round trip of the last successful control probe.",
+		"Round trip of the last control probe; absent when it failed.",
 		"kind", "name", "class")
 	entryTCPUp = newMetricDef("entry_tcp_up",
 		"Whether a direct TCP connect to the config's entry address succeeded.",
 		"config")
 	entryTCPSeconds = newMetricDef("entry_tcp_seconds",
-		"Connect time of the last successful direct connect to the entry address.",
+		"Connect time of the last direct connect to the entry address; absent when it failed.",
 		"config")
 	udpUp = newMetricDef("udp_up",
 		"Whether any matching reply arrived in the last UDP probe.",
 		"config", "target", "load")
 	udpLossRatio = newMetricDef("udp_loss_ratio",
-		"Share of datagrams lost in the last successful UDP probe.",
+		"Share of datagrams lost in the last UDP probe; absent when it failed.",
 		"config", "target", "load")
 	udpRTT = newMetricDef("udp_rtt_seconds",
-		"Median round trip of the replies in the last successful UDP probe.",
+		"Median round trip of the replies in the last UDP probe; absent when it failed.",
 		"config", "target", "load")
 	udpRTTMax = newMetricDef("udp_rtt_max_seconds",
-		"Maximum round trip of the replies in the last successful UDP probe.",
+		"Maximum round trip of the replies in the last UDP probe; absent when it failed.",
 		"config", "target", "load")
 	udpJitter = newMetricDef("udp_jitter_seconds",
-		"Mean absolute round-trip change between consecutive replies in the last successful UDP probe.",
+		"Mean absolute round-trip change between consecutive replies in the last UDP probe; absent when it failed.",
 		"config", "target", "load")
 	udpTimestamp = newMetricDef("udp_timestamp_seconds",
 		"When the UDP target was last probed.",
@@ -152,7 +152,7 @@ var (
 		"Whether a TCP CONNECT through the tunnel succeeded.",
 		"config", "target")
 	tcpSeconds = newMetricDef("tcp_seconds",
-		"Connect time of the last successful tunnel TCP connect.",
+		"Connect time of the last tunnel TCP connect; absent when it failed.",
 		"config", "target")
 	udpLoadUp = newMetricDef("udp_load_up",
 		"Whether the under-load download moved bytes during the last loaded pass.",

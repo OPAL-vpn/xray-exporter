@@ -157,13 +157,13 @@ self-labelling.
 | `xray_probe_up` | config, target | got an HTTP response |
 | `xray_probe_http_status` | config, target | status code, 0 if none |
 | `xray_probe_tls_ok` | config, target | certificate verified |
-| `xray_probe_ttfb_seconds` | config, target | time to first byte |
-| `xray_probe_total_seconds` | config, target | full request |
+| `xray_probe_ttfb_seconds` | config, target | time to first byte; absent when the probe failed |
+| `xray_probe_total_seconds` | config, target | full request; absent when the probe failed |
 | `xray_target_timestamp_seconds` | config, target | DNS+HTTP pair completed |
 | `xray_dns_up` | config, target | tunnel DNS answered |
-| `xray_dns_lookup_seconds` | config, target | DNS round trip |
+| `xray_dns_lookup_seconds` | config, target | DNS round trip; absent when the lookup failed |
 | `xray_resolver_up` | config, resolver, transport | doh / dot reachable |
-| `xray_resolver_lookup_seconds` | config, resolver, transport | resolver round trip |
+| `xray_resolver_lookup_seconds` | config, resolver, transport | resolver round trip; absent when the query failed |
 | `xray_resolver_timestamp_seconds` | config, resolver, transport | last attempt |
 | `xray_config_running` | config | instance is up |
 | `xray_config_info` | config, xray_version | 1 |
@@ -180,15 +180,16 @@ self-labelling.
 | `xray_network_info` | as_name, country | 1, the network the host egresses from (ipinfo.io); [Reachability](#reachability) only |
 | `xray_network_timestamp_seconds` | — | last successful egress lookup; absent until then |
 | `xray_control_up` | kind, name, class | direct probe succeeded |
-| `xray_control_seconds` | kind, name, class | last successful round trip |
+| `xray_control_seconds` | kind, name, class | round trip; absent when the control failed |
 | `xray_entry_tcp_up` | config | direct connect to the config's entry succeeded |
-| `xray_entry_tcp_seconds` | config | last successful connect time |
+| `xray_entry_tcp_seconds` | config | connect time; absent when the connect failed |
 
-Every expected series exists from the first scrape with `up` at 0. Latency
-series appear only after a success — a 0 would chart as infinitely fast and
-poison averages. A failed probe sets `up` to 0, moves the timestamp forward and
-keeps the last successful latency, so staleness is visible through the
-timestamp. Series disappear only with their config or target.
+Every expected series exists from the first scrape with `up` at 0. Timing and
+quality series appear only after a success and are dropped when a probe fails:
+a 0 would chart as infinitely fast and poison averages, and carrying the last
+value forward would plot a stale measurement as current. A failed probe sets
+its `up` gauge to 0, moves the timestamp forward and leaves a gap in the charts.
+Status and timestamp series disappear only with their config or target.
 
 ## Dashboard
 

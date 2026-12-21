@@ -396,7 +396,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Time to first HTTP response byte. Timing samples retain the last successful value; read alongside the probe success ratio.",
+      "description": "Time to first HTTP response byte. Absent when the probe fails, leaving a gap; read alongside the probe success ratio.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -464,7 +464,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Round-trip time of the separate tunnel DNS probe. Timing samples retain the last successful value; read alongside the tunnel DNS success ratio.",
+      "description": "Round-trip time of the separate tunnel DNS probe. Absent when the lookup fails, leaving a gap; read alongside the tunnel DNS success ratio.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -532,7 +532,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Time to complete the HTTP request, including the response body. Timing samples retain the last successful value; read alongside the probe success ratio.",
+      "description": "Time to complete the HTTP request, including the response body. Absent when the probe fails, leaving a gap; read alongside the probe success ratio.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -1918,7 +1918,7 @@
       ],
       "title": "Resolver latency",
       "type": "timeseries",
-      "description": "Absent until the first successful resolver query. Resolver and transport stay separate in every grouping."
+      "description": "Absent until the first successful resolver query; a failed query leaves a gap. Resolver and transport stay separate in every grouping."
     },
     {
       "collapsed": false,
@@ -2251,7 +2251,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Share of the burst’s datagrams that got no reply. Above ~1–2% call quality audibly degrades. Idle and under-load probes stay separate.",
+      "description": "Share of the burst’s datagrams that got no reply. Above ~1–2% call quality audibly degrades. Idle and under-load probes stay separate; failed bursts leave a gap.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -2319,7 +2319,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Median round trip of the replies in each burst; absent until a burst gets an answer. Grouped views show the mean of the burst medians.",
+      "description": "Median round trip of the replies in each burst; absent until a burst gets an answer, and failed bursts leave a gap. Grouped views show the mean of the burst medians.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -2386,7 +2386,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Maximum round trip of the replies in each burst. In Detailed view, spikes far above the median with low loss can indicate retransmit stalls. Grouped views show the mean of the burst maxima.",
+      "description": "Maximum round trip of the replies in each burst; failed bursts leave a gap. In Detailed view, spikes far above the median with low loss can indicate retransmit stalls. Grouped views show the mean of the burst maxima.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -2453,7 +2453,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Mean absolute round-trip change between consecutive replies. Above ~30 ms calls sound robotic.",
+      "description": "Mean absolute round-trip change between consecutive replies; failed bursts leave a gap. Above ~30 ms calls sound robotic.",
       "fieldConfig": {
         "defaults": {
           "custom": {
@@ -2520,7 +2520,7 @@
         "type": "prometheus",
         "uid": "${datasource}"
       },
-      "description": "Connect time of the last successful CONNECT through the tunnel; absent until one succeeds.",
+      "description": "Connect time of the last successful CONNECT through the tunnel; absent until one succeeds and when a connect fails.",
       "fieldConfig": {
         "defaults": {
           "custom": {

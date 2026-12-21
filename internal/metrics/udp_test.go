@@ -92,7 +92,7 @@ func TestSeedTCPRemovesDroppedTargets(t *testing.T) {
 	mustNoSample(t, samples, "xray_tcp_seconds", dc5)
 }
 
-func TestSetUDPFailureKeepsLastLatency(t *testing.T) {
+func TestSetUDPFailureDropsMeasurement(t *testing.T) {
 	snap := New()
 	snap.SeedUDP("nl1", []config.UDPTarget{stunTarget("tg", "203.0.113.10:3478")}, []string{"idle"}, seedTime)
 	snap.SetUDP("nl1", "tg", "idle", probe.UDPResult{
@@ -110,15 +110,13 @@ func TestSetUDPFailureKeepsLastLatency(t *testing.T) {
 	if got := mustSample(t, samples, "xray_udp_up", lbls); got != 0 {
 		t.Errorf("xray_udp_up after failure = %v, want 0", got)
 	}
-	for name, want := range map[string]float64{
-		"xray_udp_loss_ratio":      0.25,
-		"xray_udp_rtt_seconds":     0.03,
-		"xray_udp_rtt_max_seconds": 0.04,
-		"xray_udp_jitter_seconds":  0.005,
+	for _, name := range []string{
+		"xray_udp_loss_ratio",
+		"xray_udp_rtt_seconds",
+		"xray_udp_rtt_max_seconds",
+		"xray_udp_jitter_seconds",
 	} {
-		if got := mustSample(t, samples, name, lbls); got != want {
-			t.Errorf("%s after failure = %v, want the last successful %v", name, got, want)
-		}
+		mustNoSample(t, samples, name, lbls)
 	}
 	if got := mustSample(t, samples, "xray_udp_timestamp_seconds", lbls); got != timestampSeconds(thirdTime) {
 		t.Errorf("xray_udp_timestamp_seconds after failure = %v, want %v", got, timestampSeconds(thirdTime))
@@ -207,7 +205,7 @@ func TestSeedUDPClearsLoadWhenUnderLoadRemoved(t *testing.T) {
 	}
 }
 
-func TestSetTCPKeepsLastConnect(t *testing.T) {
+func TestSetTCPConnectTime(t *testing.T) {
 	snap := New()
 	snap.SeedTCP("nl1", []config.TCPTarget{tcpTarget("dc4", "149.154.167.51:443")})
 
@@ -231,9 +229,7 @@ func TestSetTCPKeepsLastConnect(t *testing.T) {
 	if got := mustSample(t, samples, "xray_tcp_up", lbls); got != 0 {
 		t.Errorf("xray_tcp_up after failure = %v, want 0", got)
 	}
-	if got := mustSample(t, samples, "xray_tcp_seconds", lbls); got != 0.025 {
-		t.Errorf("xray_tcp_seconds after failure = %v, want the last successful 0.025", got)
-	}
+	mustNoSample(t, samples, "xray_tcp_seconds", lbls)
 
 	// An undeclared target is a no-op.
 	snap.SetTCP("nl1", "other", probe.TunnelTCPResult{Up: true, Connect: time.Millisecond}, thirdTime)

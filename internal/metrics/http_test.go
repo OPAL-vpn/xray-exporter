@@ -33,7 +33,7 @@ func TestHTTPResultSeries(t *testing.T) {
 	}
 }
 
-func TestFailureKeepsLastLatency(t *testing.T) {
+func TestFailureDropsLatency(t *testing.T) {
 	snap := New()
 	snap.Seed("nl1", []string{"a.test"}, nil, seedTime)
 
@@ -52,12 +52,8 @@ func TestFailureKeepsLastLatency(t *testing.T) {
 	if got := mustSample(t, samples, "xray_probe_tls_ok", targetLabels); got != 0 {
 		t.Errorf("xray_probe_tls_ok = %v, want 0", got)
 	}
-	if got := mustSample(t, samples, "xray_probe_ttfb_seconds", targetLabels); got != 0.12 {
-		t.Errorf("xray_probe_ttfb_seconds = %v, want the last successful 0.12", got)
-	}
-	if got := mustSample(t, samples, "xray_probe_total_seconds", targetLabels); got != 0.3 {
-		t.Errorf("xray_probe_total_seconds = %v, want the last successful 0.3", got)
-	}
+	mustNoSample(t, samples, "xray_probe_ttfb_seconds", targetLabels)
+	mustNoSample(t, samples, "xray_probe_total_seconds", targetLabels)
 	if got := mustSample(t, samples, "xray_target_timestamp_seconds", targetLabels); got != timestampSeconds(thirdTime) {
 		t.Errorf("xray_target_timestamp_seconds = %v, want the failed attempt time %v", got, timestampSeconds(thirdTime))
 	}
@@ -80,14 +76,10 @@ func TestZeroLatencyNotPublished(t *testing.T) {
 	}
 	mustNoSample(t, samples, "xray_resolver_lookup_seconds", resolverLabels)
 
-	// A later zero-timer success also leaves the last real measurement alone.
+	// A zero-timer success also drops the earlier measurement.
 	snap.SetHTTP("nl1", "a.test", probe.HTTPResult{Up: true, Status: 200, TTFB: 120 * time.Millisecond, Total: 300 * time.Millisecond}, thirdTime)
 	snap.SetHTTP("nl1", "a.test", probe.HTTPResult{Up: true, Status: 200}, thirdTime)
 	samples = gatherSamples(t, snap)
-	if got := mustSample(t, samples, "xray_probe_ttfb_seconds", targetLabels); got != 0.12 {
-		t.Errorf("xray_probe_ttfb_seconds = %v, want the last non-zero 0.12", got)
-	}
-	if got := mustSample(t, samples, "xray_probe_total_seconds", targetLabels); got != 0.3 {
-		t.Errorf("xray_probe_total_seconds = %v, want the last non-zero 0.3", got)
-	}
+	mustNoSample(t, samples, "xray_probe_ttfb_seconds", targetLabels)
+	mustNoSample(t, samples, "xray_probe_total_seconds", targetLabels)
 }

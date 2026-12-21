@@ -76,7 +76,7 @@ func TestNetworkInfoKeepsLastIdentity(t *testing.T) {
 	}
 }
 
-func TestControlKeepsLastLatencyOnFailure(t *testing.T) {
+func TestControlFailureDropsLatency(t *testing.T) {
 	snap := New()
 	snap.SetReachability(testSpec())
 	key := labels("kind", "tcp", "name", "cf", "class", "foreign")
@@ -88,9 +88,7 @@ func TestControlKeepsLastLatencyOnFailure(t *testing.T) {
 	if got := mustSample(t, samples, "xray_control_up", key); got != 0 {
 		t.Errorf("control_up = %v, want 0", got)
 	}
-	if got := mustSample(t, samples, "xray_control_seconds", key); got != durationSeconds(30*time.Millisecond) {
-		t.Errorf("control_seconds = %v, want the last success", got)
-	}
+	mustNoSample(t, samples, "xray_control_seconds", key)
 }
 
 func TestReseedDropsRemovedControls(t *testing.T) {
@@ -133,6 +131,13 @@ func TestEntryTCPOnlyWhenEnabled(t *testing.T) {
 	if got := mustSample(t, samples, "xray_entry_tcp_seconds", labels("config", "nl1")); got != durationSeconds(20*time.Millisecond) {
 		t.Errorf("entry_tcp_seconds = %v, want 0.02", got)
 	}
+
+	snap.SetEntry("nl1", false, 0)
+	samples = gatherSamples(t, snap)
+	if got := mustSample(t, samples, "xray_entry_tcp_up", labels("config", "nl1")); got != 0 {
+		t.Errorf("entry_tcp_up after failure = %v, want 0", got)
+	}
+	mustNoSample(t, samples, "xray_entry_tcp_seconds", labels("config", "nl1"))
 
 	snap.Drop("nl1")
 	mustNoSample(t, gatherSamples(t, snap), "xray_entry_tcp_up", labels("config", "nl1"))

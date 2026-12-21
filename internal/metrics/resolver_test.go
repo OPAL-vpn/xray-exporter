@@ -44,16 +44,14 @@ func TestResolverTransports(t *testing.T) {
 		t.Errorf("doh-only transports = %v, want exactly [doh]", transports)
 	}
 
-	// A failed lookup leaves the last successful round trip in place.
+	// A failed lookup drops the last successful round trip.
 	snap.SetResolver("nl1", "doh-only", "doh", probe.ResolverResult{Err: errors.New("refused")}, thirdTime)
 	samples = gatherSamples(t, snap)
 	lbls := labels("config", "nl1", "resolver", "doh-only", "transport", "doh")
 	if got := mustSample(t, samples, "xray_resolver_up", lbls); got != 0 {
 		t.Errorf("xray_resolver_up after failure = %v, want 0", got)
 	}
-	if got := mustSample(t, samples, "xray_resolver_lookup_seconds", lbls); got != 0.03 {
-		t.Errorf("xray_resolver_lookup_seconds after failure = %v, want the last successful 0.03", got)
-	}
+	mustNoSample(t, samples, "xray_resolver_lookup_seconds", lbls)
 	if got := mustSample(t, samples, "xray_resolver_timestamp_seconds", lbls); got != timestampSeconds(thirdTime) {
 		t.Errorf("xray_resolver_timestamp_seconds = %v, want %v", got, timestampSeconds(thirdTime))
 	}

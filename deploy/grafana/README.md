@@ -63,10 +63,10 @@ Prometheus lives elsewhere.
 | Config | config health table |
 | UDP quality | UDP and TCP targets up, under-load generator status, UDP loss ratio, UDP RTT, UDP RTT max, UDP jitter, TCP connect time |
 
-Latency series are absent until the first successful measurement, so those
-panels render empty rather than zero: `spanNulls` is off and every panel has a
-`noValue` placeholder. Nothing in the dashboard requires a built-in target or
-resolver list.
+Latency series are absent until the first successful measurement and after a
+failed probe, so those panels show gaps rather than zero or a stale value:
+`spanNulls` is off and every panel has a `noValue` placeholder. Nothing in the
+dashboard requires a built-in target or resolver list.
 
 The UDP quality latency panels are in milliseconds: their queries scale the
 seconds-valued gauges by 1000, the unit `--once` reports quality probes in.

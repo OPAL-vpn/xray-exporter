@@ -92,8 +92,8 @@ func (s *Snapshot) SetIdentity(id egress.Identity, at time.Time) (previous egres
 	return previous, had
 }
 
-// SetControl records a direct probe, keeping the last successful latency when
-// it fails. A control SetReachability did not declare is ignored.
+// SetControl records a direct probe, dropping the latency when it fails. A
+// control SetReachability did not declare is ignored.
 func (s *Snapshot) SetControl(kind, name string, up bool, rtt time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -106,12 +106,14 @@ func (s *Snapshot) SetControl(kind, name string, up bool, rtt time.Duration) {
 		return
 	}
 	state.up = up
+	state.seconds = nil
 	if up {
-		setLatency(&state.seconds, rtt)
+		state.seconds = latencySeconds(rtt)
 	}
 }
 
-// SetEntry records a config's direct connect to its entry address.
+// SetEntry records a config's direct connect to its entry address, dropping
+// the connect time when it fails.
 func (s *Snapshot) SetEntry(config string, up bool, rtt time.Duration) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -124,8 +126,9 @@ func (s *Snapshot) SetEntry(config string, up bool, rtt time.Duration) {
 		cfg.entry = &entryState{}
 	}
 	cfg.entry.up = up
+	cfg.entry.seconds = nil
 	if up {
-		setLatency(&cfg.entry.seconds, rtt)
+		cfg.entry.seconds = latencySeconds(rtt)
 	}
 }
 

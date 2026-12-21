@@ -20,9 +20,7 @@ func TestDNSSeries(t *testing.T) {
 	if got := mustSample(t, samples, "xray_dns_up", targetLabels); got != 0 {
 		t.Errorf("xray_dns_up = %v, want 0 after a failure", got)
 	}
-	if got := mustSample(t, samples, "xray_dns_lookup_seconds", targetLabels); got != 0.045 {
-		t.Errorf("xray_dns_lookup_seconds = %v, want the last successful 0.045", got)
-	}
+	mustNoSample(t, samples, "xray_dns_lookup_seconds", targetLabels)
 	if got := mustSample(t, samples, "xray_target_timestamp_seconds", targetLabels); got != timestampSeconds(thirdTime) {
 		t.Errorf("xray_target_timestamp_seconds = %v, want %v", got, timestampSeconds(thirdTime))
 	}

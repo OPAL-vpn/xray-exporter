@@ -214,7 +214,7 @@ func (s *Snapshot) SetCycle(config string, at time.Time, dur time.Duration, targ
 	cfg.cycle = cycleState{done: true, at: at, dur: dur, targets: targets}
 }
 
-// SetHTTP records a probe, keeping the last successful latencies when it fails.
+// SetHTTP records a probe, dropping the latency gauges when it fails.
 func (s *Snapshot) SetHTTP(config, target string, r probe.HTTPResult, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -226,13 +226,15 @@ func (s *Snapshot) SetHTTP(config, target string, r probe.HTTPResult, at time.Ti
 	t.at = at
 	t.http = r
 	t.hasHTTP = true
+	t.ttfb = nil
+	t.total = nil
 	if r.Up {
-		setLatency(&t.ttfb, r.TTFB)
-		setLatency(&t.total, r.Total)
+		t.ttfb = latencySeconds(r.TTFB)
+		t.total = latencySeconds(r.Total)
 	}
 }
 
-// SetDNS records a lookup, keeping the last successful round trip when it fails.
+// SetDNS records a lookup, dropping the round trip when it fails.
 func (s *Snapshot) SetDNS(config, target string, r probe.DNSResult, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -244,8 +246,9 @@ func (s *Snapshot) SetDNS(config, target string, r probe.DNSResult, at time.Time
 	t.at = at
 	t.dns = r
 	t.hasDNS = true
+	t.dnsLookup = nil
 	if r.Up {
-		setLatency(&t.dnsLookup, r.RTT)
+		t.dnsLookup = latencySeconds(r.RTT)
 	}
 }
 
@@ -265,8 +268,7 @@ func (s *Snapshot) SkipDNS(config, target string) {
 	t.dnsLookup = nil
 }
 
-// SetResolver records a probe, keeping the last successful round trip when it
-// fails.
+// SetResolver records a probe, dropping the round trip when it fails.
 func (s *Snapshot) SetResolver(config, resolver, transport string, r probe.ResolverResult, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -281,12 +283,13 @@ func (s *Snapshot) SetResolver(config, resolver, transport string, r probe.Resol
 	}
 	state.at = at
 	state.result = r
+	state.lookup = nil
 	if r.Up {
-		setLatency(&state.lookup, r.RTT)
+		state.lookup = latencySeconds(r.RTT)
 	}
 }
 
-// SetUDP records a burst, keeping the last successful gauges when it fails.
+// SetUDP records a burst, dropping the quality gauges when it fails.
 func (s *Snapshot) SetUDP(config, target, load string, r probe.UDPResult, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -302,6 +305,10 @@ func (s *Snapshot) SetUDP(config, target, load string, r probe.UDPResult, at tim
 	state.at = at
 	state.result = r
 	state.measured = true
+	state.loss = nil
+	state.rtt = nil
+	state.rttMax = nil
+	state.jitter = nil
 	if !r.Up {
 		return
 	}
@@ -309,8 +316,8 @@ func (s *Snapshot) SetUDP(config, target, load string, r probe.UDPResult, at tim
 	// even at zero, while the RTT gauges keep the shared zero guard.
 	loss := lossRatio(r)
 	state.loss = &loss
-	setLatency(&state.rtt, r.Median)
-	setLatency(&state.rttMax, r.Max)
+	state.rtt = latencySeconds(r.Median)
+	state.rttMax = latencySeconds(r.Max)
 	jitter := r.Jitter.Seconds()
 	state.jitter = &jitter
 }
@@ -330,9 +337,9 @@ func (s *Snapshot) SetUDPLoad(config string, up bool, _ time.Time) {
 	cfg.udpLoad = &udpLoadState{up: up}
 }
 
-// SetTCP records a connect, keeping the last successful connect time when it
-// fails. The timestamp is accepted for the uniform setter shape but not exposed:
-// the spec has no TCP timestamp family.
+// SetTCP records a connect, dropping the connect time when it fails. The
+// timestamp is accepted for the uniform setter shape but not exposed: the spec
+// has no TCP timestamp family.
 func (s *Snapshot) SetTCP(config, target string, r probe.TunnelTCPResult, _ time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -347,8 +354,9 @@ func (s *Snapshot) SetTCP(config, target string, r probe.TunnelTCPResult, _ time
 	}
 	state.result = r
 	state.measured = true
+	state.connect = nil
 	if r.Up {
-		setLatency(&state.connect, r.Connect)
+		state.connect = latencySeconds(r.Connect)
 	}
 }
 
@@ -408,12 +416,12 @@ func lossRatio(r probe.UDPResult) float64 {
 	return 1 - float64(r.Replies)/float64(r.Sent)
 }
 
-// setLatency ignores a zero duration: publishing it would chart as infinitely
-// fast and poison averages.
-func setLatency(dst **float64, d time.Duration) {
+// latencySeconds ignores a zero duration: publishing it would chart as
+// infinitely fast and poison averages.
+func latencySeconds(d time.Duration) *float64 {
 	if d <= 0 {
-		return
+		return nil
 	}
 	seconds := d.Seconds()
-	*dst = &seconds
+	return &seconds
 }
