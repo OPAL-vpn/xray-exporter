@@ -14,7 +14,7 @@ import (
 // newSource builds a Source for a test panel URL.
 func newSource(t *testing.T, rawURL string) *Source {
 	t.Helper()
-	src, err := New(rawURL, time.Minute)
+	src, err := New(rawURL, "", time.Minute)
 	if err != nil {
 		t.Fatalf("New(%q): %v", rawURL, err)
 	}
@@ -51,7 +51,7 @@ func TestNewRejectsInvalidURL(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			src, err := New(tc.rawURL, time.Minute)
+			src, err := New(tc.rawURL, "", time.Minute)
 			if err == nil {
 				t.Fatalf("New(%q) = %+v, want an error", tc.rawURL, src)
 			}
@@ -323,5 +323,27 @@ func TestFetchNonObjectEntryIsAConfig(t *testing.T) {
 	}
 	if got, want := string(configs[0].Raw), `"x"`; got != want {
 		t.Errorf("configs[0].Raw = %q, want %q", got, want)
+	}
+}
+
+// TestUserAgentFetchesAsThatApp pins that the URL is left as written: the /json
+// suffix would bypass the panel's rules for the app.
+func TestUserAgentFetchesAsThatApp(t *testing.T) {
+	var path, agent string
+	panel := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path, agent = r.URL.Path, r.Header.Get("User-Agent")
+		_, _ = io.WriteString(w, "[]")
+	}))
+	defer panel.Close()
+
+	src, err := New(panel.URL+"/api/sub/abc", "INCY/4.0.8/android", time.Minute)
+	if err != nil {
+		t.Fatalf("New: %v", err)
+	}
+	if _, err := src.Fetch(context.Background()); err != nil {
+		t.Fatalf("Fetch: %v", err)
+	}
+	if path != "/api/sub/abc" || agent != "INCY/4.0.8/android" {
+		t.Errorf("request = %q as %q, want /api/sub/abc as INCY/4.0.8/android", path, agent)
 	}
 }

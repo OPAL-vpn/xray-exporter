@@ -55,7 +55,7 @@ func Start(cfg xraycfg.Config, up xraycfg.Upstream, logLevel string, logger *slo
 }
 
 func start(cfg xraycfg.Config, up xraycfg.Upstream, logLevel string, logger *slog.Logger) (*Instance, error) {
-	ports, err := allocatePorts()
+	ports, err := AllocatePorts()
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +93,7 @@ func start(cfg xraycfg.Config, up xraycfg.Upstream, logLevel string, logger *slo
 		inst.Close()
 		return nil, err
 	}
-	if err := waitForSocks(ports.Socks); err != nil {
+	if err := WaitForSocks(ports.Socks); err != nil {
 		inst.Close()
 		return nil, err
 	}

@@ -1,6 +1,7 @@
 package metrics
 
 import (
+	"maps"
 	"sort"
 	"time"
 
@@ -27,6 +28,8 @@ type ConfigExport struct {
 	LoadUp *bool
 	// Entry is nil until a direct connect ran or when entry_tcp is off.
 	Entry *EntryExport
+	// Compat is each check's result on Ferrum by name; nil until one ran.
+	Compat map[string]bool
 }
 
 type CycleExport struct {
@@ -110,6 +113,10 @@ func exportConfig(name string, cfg *configState) ConfigExport {
 
 	if cfg.entry != nil {
 		row.Entry = &EntryExport{Up: cfg.entry.up}
+	}
+
+	if cfg.compat != nil {
+		row.Compat = maps.Clone(cfg.compat.ok)
 	}
 
 	for _, target := range sortedKeys(cfg.targets) {

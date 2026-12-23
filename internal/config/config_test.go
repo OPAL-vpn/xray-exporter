@@ -889,3 +889,38 @@ func TestUDPAndTCPBlocksAbsent(t *testing.T) {
 		t.Errorf("UDPTargets = %+v, TCPTargets = %+v, UDPUnderLoad = %+v, want all empty", cfg.UDPTargets, cfg.TCPTargets, cfg.UDPUnderLoad)
 	}
 }
+
+func TestLoadFerrum(t *testing.T) {
+	const minimal = "library: /ferrum/libxray_ffi.so\ndownload_url: https://files.test/1mb.bin"
+	cases := []struct {
+		name, body string
+		want       time.Duration
+		wantErr    string
+	}{
+		{name: "default interval", body: minimal, want: 30 * time.Minute},
+		{name: "everything set", body: minimal + "\nstun_addr: stun.test:3478\ninterval: 1h", want: time.Hour},
+		{name: "no library", body: "download_url: https://files.test/1mb.bin", wantErr: "ferrum: library is required"},
+		{name: "no download url", body: "library: /l.so", wantErr: "ferrum: download_url: url is required"},
+		{name: "bad stun addr", body: minimal + "\nstun_addr: stun.test", wantErr: "ferrum: stun_addr:"},
+		{name: "zero interval", body: minimal + "\ninterval: 0s", wantErr: "ferrum: interval must be > 0"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			block := "ferrum:\n  " + strings.ReplaceAll(tc.body, "\n", "\n  ") + "\n"
+			path := writeConfigFile(t, validBody+block)
+			if tc.wantErr != "" {
+				if err := loadError(t, path); !strings.Contains(err, tc.wantErr) {
+					t.Errorf("error %q does not contain %q", err, tc.wantErr)
+				}
+				return
+			}
+			cfg, err := config.Load(path)
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if cfg.Ferrum == nil || cfg.Ferrum.IntervalDur != tc.want {
+				t.Errorf("Ferrum = %+v, want interval %s", cfg.Ferrum, tc.want)
+			}
+		})
+	}
+}

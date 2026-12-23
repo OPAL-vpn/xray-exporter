@@ -23,6 +23,7 @@ type Env struct {
 	XrayLogMaxBytes  int64
 	XrayLogKeepBytes int64
 	XrayAssetDir     string
+	FerrumRunner     string
 	LogLevel         slog.Level
 }
 
@@ -35,6 +36,7 @@ func LoadEnv(getenv func(string) string) (Env, error) {
 		XrayLogLevel: text(getenv, "XRAY_LOG_LEVEL", "warning"),
 		XrayLogFile:  getenv("XRAY_LOG_FILE"),
 		XrayAssetDir: text(getenv, "XRAY_LOCATION_ASSET", "/usr/local/share/xray"),
+		FerrumRunner: text(getenv, "FERRUM_RUNNER", "/usr/local/bin/ferrum-runner"),
 	}
 
 	var err error

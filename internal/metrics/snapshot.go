@@ -33,6 +33,9 @@ type Snapshot struct {
 	// reachability is nil unless the config declares a reachability block.
 	reachability *reachabilityState
 
+	// compat is nil unless the config declares a ferrum block.
+	compat *compatCore
+
 	collector prometheus.Collector
 }
 
@@ -59,6 +62,7 @@ func (s *Snapshot) Seed(config string, targets []string, resolvers []config.Reso
 	cfg, ok := s.configs[config]
 	if !ok {
 		cfg = newConfigState()
+		cfg.declaredAt = now
 		s.configs[config] = cfg
 	}
 

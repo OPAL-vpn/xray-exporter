@@ -22,29 +22,39 @@ const (
 	maxBody = 8 << 20
 	// fetchTimeout bounds one Fetch; Fetch itself never retries.
 	fetchTimeout = 20 * time.Second
+
+	defaultUserAgent = "xray-exporter"
 )
 
 // Source reads the per-host configs from one Remnawave subscription URL.
 type Source struct {
-	url      *url.URL
-	host     string
-	interval time.Duration
-	client   *http.Client
+	url       *url.URL
+	host      string
+	userAgent string
+	interval  time.Duration
+	client    *http.Client
 }
 
 var _ xraycfg.Source = (*Source)(nil)
 
 // New validates the subscription URL and builds the client. Errors never echo
 // rawURL: it embeds the subscription shortUuid and must not reach logs.
-func New(rawURL string, interval time.Duration) (*Source, error) {
+//
+// With a userAgent the URL is fetched as written, so the panel picks the format
+// and template it gives that app. Without one the panel's /json endpoint is
+// used, which answers any client.
+func New(rawURL, userAgent string, interval time.Duration) (*Source, error) {
 	u, err := url.Parse(rawURL)
 	// url.Parse's own error repeats the URL, so it is replaced, not wrapped.
 	if err != nil || !u.IsAbs() || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
 		return nil, errors.New("remnawave: url must be an absolute http or https URL with a host")
 	}
 	u.Path = strings.TrimSuffix(u.Path, "/")
-	if !strings.HasSuffix(u.Path, "/json") {
-		u.Path += "/json"
+	if userAgent == "" {
+		userAgent = defaultUserAgent
+		if !strings.HasSuffix(u.Path, "/json") {
+			u.Path += "/json"
+		}
 	}
 
 	transport := http.DefaultTransport.(*http.Transport).Clone()
@@ -53,9 +63,10 @@ func New(rawURL string, interval time.Duration) (*Source, error) {
 	transport.Proxy = nil
 
 	return &Source{
-		url:      u,
-		host:     u.Host,
-		interval: interval,
+		url:       u,
+		host:      u.Host,
+		userAgent: userAgent,
+		interval:  interval,
 		client: &http.Client{
 			Transport: transport,
 			Timeout:   fetchTimeout,
@@ -88,7 +99,7 @@ func (s *Source) Fetch(ctx context.Context) ([]xraycfg.Config, error) {
 		return nil, fmt.Errorf("remnawave: %s: invalid request URL", s.host)
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "xray-exporter")
+	req.Header.Set("User-Agent", s.userAgent)
 
 	resp, err := s.client.Do(req)
 	if err != nil {

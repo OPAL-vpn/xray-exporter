@@ -4,6 +4,8 @@ package report
 import (
 	"fmt"
 	"io"
+	"maps"
+	"slices"
 	"strconv"
 	"text/tabwriter"
 	"time"
@@ -58,6 +60,10 @@ func renderConfig(r *renderer, cfg metrics.ConfigExport) {
 	r.printf("xray: %s\n", orAbsent(cfg.XrayVersion))
 	if cfg.Entry != nil {
 		r.printf("entry tcp: %s\n", upCell(cfg.Entry.Up))
+	}
+
+	for _, check := range slices.Sorted(maps.Keys(cfg.Compat)) {
+		r.printf("ferrum %s: %s\n", check, upCell(cfg.Compat[check]))
 	}
 
 	r.table(func(t *renderer) {

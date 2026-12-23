@@ -33,6 +33,7 @@ func (a *application) reload(ctx context.Context) {
 			return
 		}
 		a.startCycle(ctx, a.env.Interval/2)
+		a.wakeCompat()
 	}()
 
 	a.interruptCycle()
@@ -117,6 +118,7 @@ func (a *application) applyInputs(exporterConfig *config.ExporterConfig, upstrea
 	a.exporterConfig = exporterConfig
 	a.snap.SetReachability(reachabilitySpec(exporterConfig))
 	a.wakeEgress()
+	a.snap.SetCompatEnabled(exporterConfig.Ferrum != nil)
 	var previous *xrayproc.Manager
 	if restartedAll {
 		previous = a.manager

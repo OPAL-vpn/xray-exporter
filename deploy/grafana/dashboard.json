@@ -388,6 +388,424 @@
         "y": 19
       },
       "panels": [],
+      "title": "Incy compatibility",
+      "type": "row"
+    },
+    {
+      "id": 100,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Whether each config works on Ferrum, the core inside the Incy app. Fails means it works on xray-core but not in Incy. An empty cell means xray-core failed the same check too, so the node or the network is at fault, or that the check does not apply. fallback forces every balancer onto its fallback, the path of a user on a slow connection.",
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto"
+            }
+          },
+          "mappings": [],
+          "noValue": "—"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byRegexp",
+              "options": "^(start|tcp|udp|fallback)$"
+            },
+            "properties": [
+              {
+                "id": "mappings",
+                "value": [
+                  {
+                    "options": {
+                      "0": {
+                        "color": "red",
+                        "index": 0,
+                        "text": "Fails"
+                      },
+                      "1": {
+                        "color": "green",
+                        "index": 1,
+                        "text": "Works"
+                      }
+                    },
+                    "type": "value"
+                  }
+                ]
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "color-background",
+                  "mode": "basic"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 110
+              },
+              {
+                "id": "custom.align",
+                "value": "center"
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "transparent",
+                      "value": null
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "last check"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "custom.width",
+                "value": 120
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 16,
+        "x": 0,
+        "y": 20
+      },
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "fields": "",
+          "reducer": [
+            "sum"
+          ],
+          "show": false
+        },
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "config",
+            "desc": false
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance, config) (xray_compat_ok{instance=~\"$instance\",config=~\"$config\",core=\"ferrum\",check=\"start\"})",
+          "refId": "A",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance, config) (xray_compat_ok{instance=~\"$instance\",config=~\"$config\",core=\"ferrum\",check=\"tcp\"})",
+          "refId": "B",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance, config) (xray_compat_ok{instance=~\"$instance\",config=~\"$config\",core=\"ferrum\",check=\"udp\"})",
+          "refId": "C",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance, config) (xray_compat_ok{instance=~\"$instance\",config=~\"$config\",core=\"ferrum\",check=\"fallback\"})",
+          "refId": "D",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "time() - max by (instance, config) (xray_compat_timestamp_seconds{instance=~\"$instance\",config=~\"$config\",core=\"ferrum\"})",
+          "refId": "E",
+          "instant": true,
+          "range": false,
+          "format": "table"
+        }
+      ],
+      "title": "Does the config work in Incy",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true
+            },
+            "indexByName": {
+              "instance": 0,
+              "config": 1,
+              "Value #A": 2,
+              "Value #B": 3,
+              "Value #C": 4,
+              "Value #D": 5,
+              "Value #E": 6
+            },
+            "renameByName": {
+              "Value #A": "start",
+              "Value #B": "tcp",
+              "Value #C": "udp",
+              "Value #D": "fallback",
+              "Value #E": "last check"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Age of the oldest check per node. Checks run every 30 minutes by default. Yellow at 45m, red at 90m: the checks stopped, and the exporter's log says why.",
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [],
+          "noValue": "—",
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 2700
+              },
+              {
+                "color": "red",
+                "value": 5400
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 20
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "time() - min by (instance) (xray_compat_timestamp_seconds{instance=~\"$instance\",core=\"ferrum\"})",
+          "refId": "A",
+          "legendFormat": "{{instance}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Incy check age",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "Version of the Ferrum library the checks use. The mobile apps can carry another one.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "mappings": [],
+          "noValue": "—"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 7,
+        "w": 8,
+        "x": 16,
+        "y": 27
+      },
+      "options": {
+        "colorMode": "value",
+        "graphMode": "none",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "name"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance, version) (xray_compat_core_info{instance=~\"$instance\",core=\"ferrum\"})",
+          "refId": "A",
+          "legendFormat": "{{version}} · {{instance}}",
+          "instant": true,
+          "range": false
+        }
+      ],
+      "title": "Ferrum version",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "description": "One row per check that failed only in Incy at least once in the selected time range. A gap means xray-core failed too or the exporter restarted. An empty panel means nothing failed in this range.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          },
+          "custom": {
+            "fillOpacity": 70,
+            "lineWidth": 0
+          },
+          "mappings": [
+            {
+              "options": {
+                "0": {
+                  "color": "red",
+                  "index": 0,
+                  "text": "Fails"
+                },
+                "1": {
+                  "color": "green",
+                  "index": 1,
+                  "text": "Works"
+                }
+              },
+              "type": "value"
+            }
+          ],
+          "noValue": "—",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 9,
+        "w": 24,
+        "x": 0,
+        "y": 34
+      },
+      "interval": "1m",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": false
+        },
+        "mergeValues": true,
+        "perPage": 20,
+        "rowHeight": 0.9,
+        "showValue": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "max by (instance, config, check) (xray_compat_ok{instance=~\"$instance\",config=~\"$config\",core=\"ferrum\"}) and on (instance, config, check) (min_over_time(xray_compat_ok{instance=~\"$instance\",config=~\"$config\",core=\"ferrum\"}[$__range] @ end()) == 0)",
+          "refId": "A",
+          "legendFormat": "{{config}} · {{check}} · {{instance}}"
+        }
+      ],
+      "title": "Incy failures timeline",
+      "type": "state-timeline"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 43
+      },
+      "panels": [],
       "title": "Performance",
       "type": "row"
     },
@@ -427,7 +845,7 @@
         "h": 12,
         "w": 8,
         "x": 0,
-        "y": 20
+        "y": 44
       },
       "options": {
         "legend": {
@@ -495,7 +913,7 @@
         "h": 12,
         "w": 8,
         "x": 8,
-        "y": 20
+        "y": 44
       },
       "options": {
         "legend": {
@@ -563,7 +981,7 @@
         "h": 12,
         "w": 8,
         "x": 16,
-        "y": 20
+        "y": 44
       },
       "options": {
         "legend": {
@@ -631,7 +1049,7 @@
         "h": 10,
         "w": 12,
         "x": 0,
-        "y": 32
+        "y": 56
       },
       "options": {
         "legend": {
@@ -699,7 +1117,7 @@
         "h": 10,
         "w": 12,
         "x": 12,
-        "y": 32
+        "y": 56
       },
       "options": {
         "legend": {
@@ -737,7 +1155,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 42
+        "y": 66
       },
       "panels": [],
       "title": "Reachability",
@@ -765,7 +1183,7 @@
         "h": 18,
         "w": 24,
         "x": 0,
-        "y": 43
+        "y": 67
       },
       "options": {
         "cellHeight": "sm",
@@ -846,7 +1264,7 @@
         "h": 18,
         "w": 12,
         "x": 0,
-        "y": 61
+        "y": 85
       },
       "options": {
         "legend": {
@@ -914,7 +1332,7 @@
         "h": 18,
         "w": 12,
         "x": 12,
-        "y": 61
+        "y": 85
       },
       "options": {
         "legend": {
@@ -999,7 +1417,7 @@
         "h": 24,
         "w": 12,
         "x": 0,
-        "y": 79
+        "y": 103
       },
       "options": {
         "legend": {
@@ -1080,7 +1498,7 @@
         "h": 24,
         "w": 12,
         "x": 12,
-        "y": 79
+        "y": 103
       },
       "options": {
         "legend": {
@@ -1114,7 +1532,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 103
+        "y": 127
       },
       "panels": [],
       "title": "Targets",
@@ -1216,7 +1634,7 @@
         "h": 18,
         "w": 24,
         "x": 0,
-        "y": 104
+        "y": 128
       },
       "options": {
         "cellHeight": "sm",
@@ -1343,7 +1761,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 122
+        "y": 146
       },
       "options": {
         "cellHeight": "sm",
@@ -1476,7 +1894,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 130
+        "y": 154
       },
       "interval": "1m",
       "options": {
@@ -1565,7 +1983,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 142
+        "y": 166
       },
       "interval": "1m",
       "options": {
@@ -1599,7 +2017,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 154
+        "y": 178
       },
       "panels": [],
       "title": "Resolvers",
@@ -1701,7 +2119,7 @@
         "h": 15,
         "w": 12,
         "x": 0,
-        "y": 155
+        "y": 179
       },
       "options": {
         "cellHeight": "sm",
@@ -1803,7 +2221,7 @@
         "h": 6,
         "w": 12,
         "x": 0,
-        "y": 170
+        "y": 194
       },
       "options": {
         "cellHeight": "sm",
@@ -1888,7 +2306,7 @@
         "h": 21,
         "w": 12,
         "x": 12,
-        "y": 155
+        "y": 179
       },
       "options": {
         "legend": {
@@ -1926,7 +2344,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 176
+        "y": 200
       },
       "panels": [],
       "title": "Config",
@@ -1971,7 +2389,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 177
+        "y": 201
       },
       "options": {
         "cellHeight": "sm",
@@ -2051,7 +2469,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 185
+        "y": 209
       },
       "panels": [],
       "title": "UDP quality",
@@ -2088,7 +2506,7 @@
         "h": 6,
         "w": 8,
         "x": 0,
-        "y": 186
+        "y": 210
       },
       "options": {
         "colorMode": "value",
@@ -2151,7 +2569,7 @@
         "h": 6,
         "w": 8,
         "x": 8,
-        "y": 186
+        "y": 210
       },
       "options": {
         "colorMode": "value",
@@ -2214,7 +2632,7 @@
         "h": 6,
         "w": 8,
         "x": 16,
-        "y": 186
+        "y": 210
       },
       "options": {
         "colorMode": "value",
@@ -2283,7 +2701,7 @@
         "h": 12,
         "w": 12,
         "x": 0,
-        "y": 192
+        "y": 216
       },
       "options": {
         "legend": {
@@ -2350,7 +2768,7 @@
         "h": 12,
         "w": 12,
         "x": 12,
-        "y": 192
+        "y": 216
       },
       "options": {
         "legend": {
@@ -2417,7 +2835,7 @@
         "h": 12,
         "w": 8,
         "x": 0,
-        "y": 204
+        "y": 228
       },
       "options": {
         "legend": {
@@ -2484,7 +2902,7 @@
         "h": 12,
         "w": 8,
         "x": 8,
-        "y": 204
+        "y": 228
       },
       "options": {
         "legend": {
@@ -2551,7 +2969,7 @@
         "h": 12,
         "w": 8,
         "x": 16,
-        "y": 204
+        "y": 228
       },
       "options": {
         "legend": {

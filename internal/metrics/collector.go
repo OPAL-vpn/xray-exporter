@@ -47,6 +47,12 @@ func (c *snapshotCollector) Collect(ch chan<- prometheus.Metric) {
 		if entryTCP {
 			collectEntry(ch, name, s.configs[name].entry)
 		}
+		if s.compat != nil {
+			collectCompat(ch, name, s.configs[name])
+		}
+	}
+	if s.compat != nil && s.compat.version != "" {
+		ch <- prometheus.MustNewConstMetric(compatCoreInfo.desc, prometheus.GaugeValue, 1, coreFerrum, s.compat.version)
 	}
 	if s.reachability != nil {
 		collectReachability(ch, s.reachability)

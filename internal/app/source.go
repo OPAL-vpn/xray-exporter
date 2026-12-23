@@ -41,7 +41,7 @@ func newSource(cfg *config.ExporterConfig, configDir string) (xraycfg.Source, so
 		}
 		return xraycfg.Directory{Path: path}, directoryPolicy(), nil
 	case "remnawave":
-		src, err := remnawave.New(cfg.XrayConfigSource.URL, cfg.XrayConfigSource.Interval)
+		src, err := remnawave.New(cfg.XrayConfigSource.URL, cfg.XrayConfigSource.UserAgent, cfg.XrayConfigSource.Interval)
 		if err != nil {
 			return nil, sourcePolicy{}, err
 		}

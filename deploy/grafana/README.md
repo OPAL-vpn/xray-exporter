@@ -56,6 +56,7 @@ Prometheus lives elsewhere.
 | Row | Panels |
 |---|---|
 | Overview | configs up, cycle age, config fetch age, 15m probe success and tunnel DNS up ratios |
+| Incy compatibility | which configs work in Incy per check, age of the checks, Ferrum version, failures timeline; empty without a `ferrum` block |
 | Performance | TTFB, tunnel DNS lookup, total request time, DNS-to-TTFB ratio, body transfer time |
 | Reachability | egress network table, direct controls share up, entry TCP share reachable, per-node detail timelines for controls and entry TCP, paginated |
 | Targets | target success table, failing targets table and timeline, HTTP status timeline |

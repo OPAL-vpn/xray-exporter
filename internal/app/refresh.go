@@ -87,6 +87,7 @@ func (a *application) refresh(ctx context.Context) {
 	a.interruptCycle()
 	stopped, _ := a.applySet(next, now)
 	a.startCycle(ctx, a.env.Interval/2)
+	a.wakeCompat()
 	a.logger.Info("config refresh applied", "configs", len(next), "stopped", stopped)
 }
 

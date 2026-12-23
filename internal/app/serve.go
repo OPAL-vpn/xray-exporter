@@ -42,6 +42,11 @@ func (a *application) serve(ctx context.Context) error {
 	// Refresh on the source's own interval; SIGHUP reloads the inputs instead.
 	go a.refreshLoop(runCtx)
 	go a.egressLoop(runCtx, egress.New())
+	a.compatDone = make(chan struct{})
+	go func() {
+		defer close(a.compatDone)
+		a.compatLoop(runCtx)
+	}()
 
 	// Measure at startup so the first scrape does not wait an interval.
 	a.startCycle(runCtx, a.env.Interval/2)
@@ -92,6 +97,10 @@ func (a *application) handler() http.Handler {
 // stop ends the cycle, closes the instances and shuts the listener down.
 func (a *application) stop(server *http.Server) error {
 	a.interruptCycle()
+	// A check in flight owns a core process and an untracked xray instance.
+	if a.compatDone != nil {
+		<-a.compatDone
+	}
 
 	// A refresh or reload in flight would apply to a closed manager; the run
 	// context is already cancelled, so this waits for it to finish.

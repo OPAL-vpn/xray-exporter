@@ -16,6 +16,9 @@ type configState struct {
 	udpLoad   *udpLoadState
 	cycle     cycleState
 	entry     *entryState
+	compat    *compatState
+	// declaredAt stands in for the time of a compatibility check that never ran.
+	declaredAt time.Time
 }
 
 // targetState keeps raw results for the report. The latency pointers stay nil

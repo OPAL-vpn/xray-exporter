@@ -94,6 +94,11 @@ type application struct {
 	// never lost.
 	refreshWake chan struct{}
 
+	// compatWake makes the compatibility loop recheck every config now; buffered
+	// 1. compatDone closes when that loop has ended; nil unless serving.
+	compatWake chan struct{}
+	compatDone chan struct{}
+
 	cycleMu  sync.Mutex
 	cancelMu sync.Mutex
 	cancel   context.CancelFunc
@@ -136,8 +141,10 @@ func newApplication(env Env, opts Options, logger *slog.Logger) (*application, e
 		seeded:         make(map[string]struct{}),
 		refreshWake:    make(chan struct{}, 1),
 		egressWake:     make(chan struct{}, 1),
+		compatWake:     make(chan struct{}, 1),
 	}
 	a.snap.SetReachability(reachabilitySpec(exporterConfig))
+	a.snap.SetCompatEnabled(exporterConfig.Ferrum != nil)
 	a.manager = xrayproc.NewManager(upstream, env.XrayLogLevel, xrayLogger)
 	a.snap.SetBuildInfo(opts.Version, runtime.Version())
 	a.snap.SetSource(source.Kind())

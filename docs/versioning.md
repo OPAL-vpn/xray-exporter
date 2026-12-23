@@ -19,8 +19,9 @@ The "API" of a long-running exporter is what operators and dashboards depend on:
   configuration table
 - the `xray-exporter-config.yml` schema: `dns_probe_domain`, `dns_upstream`,
   `targets[].host`, `dns_resolvers[].name` with `doh_url` or `dot_host`,
-  `xray_config_source` with `type`, `path`, `url` and `refresh`, and
-  `reachability` with `controls` and `entry_tcp`
+  `xray_config_source` with `type`, `path`, `url`, `user_agent` and `refresh`,
+  `reachability` with `controls` and `entry_tcp`, and `ferrum` with `library`,
+  `download_url`, `stun_addr` and `interval`
 - CLI flags (`--once`, `--out`, `--deadline`, `--version`) and the shape of the
   `--once` report
 - the image name `ghcr.io/opal-vpn/xray-exporter`, its tag scheme, and the

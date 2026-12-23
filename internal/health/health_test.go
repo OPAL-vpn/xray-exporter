@@ -82,3 +82,14 @@ func TestUnhealthyReportsATruncatedCycle(t *testing.T) {
 		t.Errorf("Reasons(completed cycle) = %v, want no reasons", reasons)
 	}
 }
+
+func TestUnhealthyReportsFerrumFailures(t *testing.T) {
+	exp := metrics.Export{Configs: []metrics.ConfigExport{{
+		Name: "nl1", Running: true, Cycle: metrics.CycleExport{Done: true},
+		Compat: map[string]bool{"start": true, "tcp": true, "fallback": false},
+	}}}
+	reasons := Reasons(exp, time.Minute)
+	if len(reasons) != 1 || reasons[0] != "nl1 fails on ferrum: fallback" {
+		t.Errorf("Reasons = %v, want only the fallback failure", reasons)
+	}
+}

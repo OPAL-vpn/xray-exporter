@@ -22,6 +22,7 @@ func (a *application) once(ctx context.Context) error {
 		a.lookupEgress(ctx, egress.New())
 	}
 	a.cycle(ctx, deadline)
+	a.checkCompat(ctx)
 
 	if err := a.writeReport(); err != nil {
 		return err

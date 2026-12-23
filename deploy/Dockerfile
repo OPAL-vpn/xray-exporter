@@ -4,7 +4,8 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 ARG VERSION=dev
-RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/xray-exporter ./cmd/xray-exporter
+RUN CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X main.version=${VERSION}" -o /out/xray-exporter ./cmd/xray-exporter \
+ && gcc -O2 -Wall -Wextra -Werror -o /out/ferrum-runner ferrum-runner/main.c
 
 FROM alpine:3.24 AS geo
 ARG TARGETARCH
@@ -22,12 +23,14 @@ RUN apk add --no-cache curl unzip \
  && echo "${S}  /tmp/x.zip" | sha256sum -c - \
  && mkdir -p /geo && unzip -p /tmp/x.zip geoip.dat > /geo/geoip.dat && unzip -p /tmp/x.zip geosite.dat > /geo/geosite.dat
 
-FROM gcr.io/distroless/static-debian13:nonroot
+# cc, not static: Incy's library needs glibc and libgcc. It is not in the image;
+# the operator mounts it (README, "Incy compatibility").
+FROM gcr.io/distroless/cc-debian13:nonroot
 LABEL org.opencontainers.image.source="https://github.com/OPAL-vpn/xray-exporter" \
       org.opencontainers.image.title="xray-exporter" \
       org.opencontainers.image.description="Prometheus exporter that probes Xray client configs through their own tunnels" \
       org.opencontainers.image.licenses="MIT"
-COPY --from=build /out/xray-exporter /usr/local/bin/xray-exporter
+COPY --from=build /out/ /usr/local/bin/
 COPY --from=geo /geo/ /usr/local/share/xray/
 ENV XRAY_LOCATION_ASSET=/usr/local/share/xray
 EXPOSE 9787

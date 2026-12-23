@@ -18,6 +18,7 @@ dns_resolvers:
 #   type: remnawave
 #   url: https://panel.example.com/api/sub/<shortUuid>
 #   refresh: 5m
+#   user_agent: INCY/4.0.8/android   # fetch the URL as this app; default: the /json endpoint
 
 # Omit this block to send no traffic outside a tunnel. An empty block
 # (`reachability: {}`) only looks up the network the host is on.
@@ -48,3 +49,11 @@ dns_resolvers:
 # the exporter does not follow redirects.
 # udp_under_load:
 #   url: https://mirror.example.com/20mb.bin
+
+# Omit this block to skip the checks against Incy's core. The README says where
+# the library comes from.
+# ferrum:
+#   library: /ferrum/libxray_ffi.so
+#   download_url: https://speed.cloudflare.com/__down?bytes=1000000
+#   stun_addr: stun.cloudflare.com:3478
+#   interval: 30m

@@ -21,6 +21,8 @@ see [Config sources](#config-sources)), once per `INTERVAL` (default 5 min):
   lookup on each named host.
 - **Entry connects**, with `entry_tcp`: a direct TCP connect to the first
   outbound address of each running config.
+- **Incy compatibility**, with a [`ferrum` block](#incy-compatibility): does the
+  config also work on the core inside the Incy app.
 - **The egress network**, once an hour: the AS name and country `ipinfo.io`
   reports for this host, aged by its own timestamp.
 
@@ -70,6 +72,8 @@ docker run --rm \
 `xray-exporter --once [--out FILE] [--deadline 5m]` skips the listener and the
 timer, runs one cycle, prints a human-readable table and exits non-zero when
 no config was found, or when one failed to start or did not finish its cycle.
+With a [`ferrum` block](#incy-compatibility) it also runs those checks, and a
+config that fails only on Ferrum makes it exit non-zero too.
 
 ## Configuration
 
@@ -88,6 +92,7 @@ sets.
 | `CONTROL_TIMEOUT` | `5s` | per direct [reachability](#reachability) probe, controls and entry connects |
 | `XRAY_LOG_LEVEL` | `warning` | xray's own verbosity |
 | `XRAY_LOCATION_ASSET` | `/usr/local/share/xray` | geo asset directory |
+| `FERRUM_RUNNER` | `/usr/local/bin/ferrum-runner` | helper that runs Incy's core |
 | `XRAY_LOG_FILE` | unset | mirror xray's stream into one file |
 | `LOG_LEVEL` | `info` | exporter's own log level |
 
@@ -132,6 +137,11 @@ set keeps running and is retried at the next interval — or at the next `SIGHUP
 when `refresh: 0`. The climbing `xray_exporter_config_fetch_errors_total` and
 the frozen `xray_exporter_config_fetch_timestamp_seconds` are how you see it.
 
+By default the exporter asks for the panel's `/json` endpoint. Set `user_agent`
+to fetch the URL as written with that `User-Agent` instead, so the panel answers
+with the format and template it gives that app, for example
+`user_agent: INCY/4.0.8/android`. The answer must still be a JSON array.
+
 ### A failed fetch keeps the previous set
 
 Both sources behave the same way: a failed fetch keeps the last good set
@@ -145,6 +155,59 @@ empty set is still authoritative and stops every config.
 The directory source is read at startup and on `SIGHUP`, never on a timer. A
 startup with an empty or unreadable directory is fatal. Its reload errors keep
 their old meaning: a config that fails to start makes the reload an error.
+
+## Incy compatibility
+
+The Incy app does not run xray-core. Its core is Ferrum, a separate
+implementation that reads the same JSON, so a config can work on xray-core and
+fail in Incy. For example, Ferrum 26.11.10 drops a connection that passes more
+than 16 `loopback` outbounds, and xray-core does not.
+
+```yaml
+ferrum:
+  library: /ferrum/libxray_ffi.so
+  download_url: https://speed.cloudflare.com/__down?bytes=1000000
+  stun_addr: stun.cloudflare.com:3478   # optional; without it there is no udp check
+  interval: 30m                         # default
+```
+
+Every config is checked at startup, when the config set changes and once per
+`interval`:
+
+| Check | Passes when |
+|---|---|
+| `start` | Ferrum accepts the config |
+| `tcp` | the download completes |
+| `udp` | a STUN server answers |
+| `fallback` | the download completes when every balancer must use its fallback |
+
+`fallback` exists because a vantage point with low latency never leaves the first
+balancer, while users on slow connections do. It runs a copy of the config whose
+observatories cannot succeed. If the chain ends in a blackhole, the copy ends in
+the last balancer's first outbound instead. Configs without such a balancer have
+no `fallback` series.
+
+A failed check is repeated on xray-core with the same config. `xray_compat_ok` is
+0 only when Ferrum fails and xray-core passes. When both fail, the series is
+absent, because the fault is not Ferrum's. The log has the reason for every
+failure. A missing or broken library is logged as an error and leaves
+`xray_compat_timestamp_seconds` frozen, at the time the config appeared if no
+check ever ran.
+
+The image does not contain the library. Take it from an Incy desktop release and
+mount its directory read-only at `/ferrum`:
+
+```sh
+v=3.9.12 arch=x64   # or arm64
+curl -fLO "https://github.com/INCY-DEV/incy-platforms/releases/download/desktop-v$v/incy-linux-$arch-portable.zip"
+mkdir -p ferrum
+unzip -jo "incy-linux-$arch-portable.zip" 'incy/lib/app/resources/bin/libxray_ffi.so' -d ferrum
+chmod 755 ferrum && chmod 644 ferrum/libxray_ffi.so
+```
+
+It is third-party native code that receives your configs. It runs in its own
+process, without the exporter's environment. The mobile apps are released
+separately and can carry another Ferrum version.
 
 ## Metrics
 
@@ -183,6 +246,9 @@ self-labelling.
 | `xray_control_seconds` | kind, name, class | round trip; absent when the control failed |
 | `xray_entry_tcp_up` | config | direct connect to the config's entry succeeded |
 | `xray_entry_tcp_seconds` | config | connect time; absent when the connect failed |
+| `xray_compat_ok` | config, core, check | 0: only this core fails; absent: xray-core fails too, or not checked; [Incy compatibility](#incy-compatibility) only |
+| `xray_compat_timestamp_seconds` | config, core | last completed check; the time the config appeared until then |
+| `xray_compat_core_info` | core, version | 1 |
 
 Every expected series exists from the first scrape with `up` at 0. Timing and
 quality series appear only after a success and are dropped when a probe fails:
@@ -203,6 +269,7 @@ the default. See `deploy/grafana/README.md`.
 xray-exporter is licensed under the MIT Licence — see `LICENSE`.
 
 xray-core is licensed under MPL-2.0 and is linked into this binary as a Go
-dependency; the image contains no separate xray executable. The injection
+dependency; the image contains no separate xray executable and no part of Incy.
+The injection
 approach is derived from `github.com/batonogov/xray-health-exporter` (MIT) —
 see `NOTICE`.

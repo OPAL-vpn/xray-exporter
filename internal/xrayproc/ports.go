@@ -30,7 +30,8 @@ func FreePort() (int, error) {
 	return addr.Port, nil
 }
 
-func allocatePorts() (xraycfg.Ports, error) {
+// AllocatePorts reserves the two loopback ports an instance binds.
+func AllocatePorts() (xraycfg.Ports, error) {
 	socks, err := FreePort()
 	if err != nil {
 		return xraycfg.Ports{}, err
@@ -50,7 +51,8 @@ func allocatePorts() (xraycfg.Ports, error) {
 	return xraycfg.Ports{Socks: socks, DNS: dns}, nil
 }
 
-func waitForSocks(port int) error {
+// WaitForSocks returns once the socks inbound on port accepts.
+func WaitForSocks(port int) error {
 	addr := netutil.LoopbackAddr(port)
 	deadline := time.Now().Add(readyTimeout)
 	for {

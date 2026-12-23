@@ -31,6 +31,7 @@ func TestLoadEnvDefaults(t *testing.T) {
 		XrayLogMaxBytes:  1 << 30,
 		XrayLogKeepBytes: 750 << 20,
 		XrayAssetDir:     "/usr/local/share/xray",
+		FerrumRunner:     "/usr/local/bin/ferrum-runner",
 		LogLevel:         slog.LevelInfo,
 	}
 	if env != want {
@@ -53,6 +54,7 @@ func TestLoadEnvOverrides(t *testing.T) {
 		"XRAY_LOG_MAX_BYTES":   "2097152",
 		"XRAY_LOG_KEEP_BYTES":  "1048576",
 		"XRAY_LOCATION_ASSET":  "/assets",
+		"FERRUM_RUNNER":        "/bin/runner",
 		"LOG_LEVEL":            "warn",
 	}))
 	if err != nil {
@@ -73,6 +75,7 @@ func TestLoadEnvOverrides(t *testing.T) {
 		XrayLogMaxBytes:  2097152,
 		XrayLogKeepBytes: 1048576,
 		XrayAssetDir:     "/assets",
+		FerrumRunner:     "/bin/runner",
 		LogLevel:         slog.LevelWarn,
 	}
 	if env != want {

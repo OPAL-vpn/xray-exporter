@@ -69,11 +69,29 @@ type UDPUnderLoad struct {
 // XrayConfigSource selects where full xray client configs come from. Interval is
 // the parsed Refresh; it stays zero for a directory source.
 type XrayConfigSource struct {
-	Type     string        `yaml:"type"`
-	Path     string        `yaml:"path,omitempty"`
-	URL      string        `yaml:"url,omitempty"`
-	Refresh  string        `yaml:"refresh,omitempty"`
-	Interval time.Duration `yaml:"-"`
+	Type string `yaml:"type"`
+	Path string `yaml:"path,omitempty"`
+	URL  string `yaml:"url,omitempty"`
+	// UserAgent fetches the subscription as that client app; empty fetches the
+	// panel's /json endpoint as xray-exporter.
+	UserAgent string        `yaml:"user_agent,omitempty"`
+	Refresh   string        `yaml:"refresh,omitempty"`
+	Interval  time.Duration `yaml:"-"`
+}
+
+// defaultFerrumInterval is longer than the probe cycle because compatibility
+// changes with the config or the app, not with the network.
+const defaultFerrumInterval = 30 * time.Minute
+
+// Ferrum turns on the compatibility checks against the core inside the Incy
+// app. Without the block none of them run.
+type Ferrum struct {
+	Library     string `yaml:"library"`      // path of Incy's libxray_ffi.so
+	DownloadURL string `yaml:"download_url"` // fetched through the tunnel
+	STUNAddr    string `yaml:"stun_addr,omitempty"`
+	Interval    string `yaml:"interval,omitempty"`
+
+	IntervalDur time.Duration `yaml:"-"` // default 30m
 }
 
 // ExporterConfig is the parsed xray-exporter-config.yml. Nothing is defaulted
@@ -89,6 +107,7 @@ type ExporterConfig struct {
 	UDPTargets       []UDPTarget       `yaml:"udp_targets,omitempty"`
 	TCPTargets       []TCPTarget       `yaml:"tcp_targets,omitempty"`
 	UDPUnderLoad     *UDPUnderLoad     `yaml:"udp_under_load,omitempty"`
+	Ferrum           *Ferrum           `yaml:"ferrum,omitempty"`
 }
 
 func Load(path string) (*ExporterConfig, error) {
@@ -162,6 +181,12 @@ func (c *ExporterConfig) validate() error {
 	if c.Reachability != nil {
 		if err := c.Reachability.validate(); err != nil {
 			return err
+		}
+	}
+
+	if c.Ferrum != nil {
+		if err := c.Ferrum.validate(); err != nil {
+			return fmt.Errorf("ferrum: %w", err)
 		}
 	}
 
@@ -259,6 +284,33 @@ func (u *UDPUnderLoad) validate() error {
 	return validateAbsoluteHTTPURL(u.URL)
 }
 
+func (f *Ferrum) validate() error {
+	if strings.TrimSpace(f.Library) == "" {
+		return errors.New("library is required")
+	}
+	if err := validateAbsoluteHTTPURL(f.DownloadURL); err != nil {
+		return fmt.Errorf("download_url: %w", err)
+	}
+	if f.STUNAddr != "" {
+		if err := validateAddr(f.STUNAddr); err != nil {
+			return fmt.Errorf("stun_addr: %w", err)
+		}
+	}
+	f.IntervalDur = defaultFerrumInterval
+	if f.Interval == "" {
+		return nil
+	}
+	interval, err := time.ParseDuration(f.Interval)
+	if err != nil {
+		return fmt.Errorf("interval: %w", err)
+	}
+	if interval <= 0 {
+		return errors.New("interval must be > 0")
+	}
+	f.IntervalDur = interval
+	return nil
+}
+
 // validateSource checks the optional source block and parses its refresh. Every
 // error names the block, so the message points at the YAML key.
 func validateSource(src *XrayConfigSource) error {
@@ -279,6 +331,9 @@ func (s *XrayConfigSource) validate() error {
 		}
 		if s.Refresh != "" {
 			return errors.New("refresh is only valid for a remnawave source")
+		}
+		if s.UserAgent != "" {
+			return errors.New("user_agent is only valid for a remnawave source")
 		}
 		s.Interval = 0
 		return nil

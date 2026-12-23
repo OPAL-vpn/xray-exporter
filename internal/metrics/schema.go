@@ -157,6 +157,16 @@ var (
 	udpLoadUp = newMetricDef("udp_load_up",
 		"Whether the under-load download moved bytes during the last loaded pass.",
 		"config")
+
+	compatOK = newMetricDef("compat_ok",
+		"Whether the config works on another core: 0 means only that core fails, absent means xray-core failed too.",
+		"config", "core", "check")
+	compatTimestamp = newMetricDef("compat_timestamp_seconds",
+		"When the config was last checked on another core.",
+		"config", "core")
+	compatCoreInfo = newMetricDef("compat_core_info",
+		"Version of the other core.",
+		"core", "version")
 )
 
 // allMetrics is every family, in AllNames order.
@@ -174,6 +184,7 @@ var allMetrics = []*metricDef{
 	udpUp, udpLossRatio, udpRTT, udpRTTMax, udpJitter, udpTimestamp,
 	tcpUp, tcpSeconds,
 	udpLoadUp,
+	compatOK, compatTimestamp, compatCoreInfo,
 }
 
 // AllNames lists every metric name.

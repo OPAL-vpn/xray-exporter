@@ -42,6 +42,9 @@ func TestAllNamesCoverEverything(t *testing.T) {
 	snap.SetUDPLoad("nl1", true, secondTime)
 	snap.SetTCP("nl1", "dc4", probe.TunnelTCPResult{Up: true, Connect: time.Millisecond}, secondTime)
 
+	snap.SetCompatEnabled(true)
+	snap.SetCompat("nl1", "26.11.10", map[string]bool{"start": true}, secondTime)
+
 	samples := gatherSamples(t, snap)
 	emitted := make(map[string]struct{})
 	for _, s := range samples {
@@ -66,7 +69,7 @@ func TestAllNamesCoverEverything(t *testing.T) {
 		}
 	}
 
-	if got, want := len(AllNames()), 38; got != want {
+	if got, want := len(AllNames()), 41; got != want {
 		t.Errorf("AllNames has %d names, want the %d in the spec", got, want)
 	}
 	prometheusName := regexp.MustCompile(`^xray_[a-z0-9_]+$`)

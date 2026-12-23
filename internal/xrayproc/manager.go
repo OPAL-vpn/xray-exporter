@@ -75,15 +75,37 @@ func (m *Manager) Apply(cfgs []xraycfg.Config) (started, stopped []string, errs 
 		started = append(started, cfg.Name)
 	}
 
-	if min, err := xraylog.ParseSeverity(m.logLevel); err != nil {
+	if err := m.installLog(); err != nil {
 		errs = append(errs, err)
-	} else {
-		xraylog.Install(m.logger, min)
 	}
 
 	sort.Strings(started)
 	sort.Strings(stopped)
 	return started, stopped, errs
+}
+
+// StartExtra starts an instance the manager does not track; the caller closes
+// it. It exists because a start replaces the process-wide log handler, which
+// only the manager can put back.
+func (m *Manager) StartExtra(cfg xraycfg.Config) (*Instance, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	inst, err := Start(cfg, m.up, m.logLevel, m.logger)
+	if logErr := m.installLog(); err == nil && logErr != nil {
+		_ = inst.Close()
+		return nil, logErr
+	}
+	return inst, err
+}
+
+func (m *Manager) installLog() error {
+	min, err := xraylog.ParseSeverity(m.logLevel)
+	if err != nil {
+		return err
+	}
+	xraylog.Install(m.logger, min)
+	return nil
 }
 
 // Instances returns a snapshot sorted by name.

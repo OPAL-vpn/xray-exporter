@@ -2,6 +2,8 @@
 package health
 
 import (
+	"maps"
+	"slices"
 	"time"
 
 	"github.com/OPAL-vpn/xray-exporter/internal/metrics"
@@ -26,6 +28,11 @@ func Reasons(exp metrics.Export, deadline time.Duration) []string {
 		}
 		if !cfg.Cycle.Done || Overran(cfg.Cycle, deadline) {
 			reasons = append(reasons, cfg.Name+" cycle did not complete")
+		}
+		for _, check := range slices.Sorted(maps.Keys(cfg.Compat)) {
+			if !cfg.Compat[check] {
+				reasons = append(reasons, cfg.Name+" fails on ferrum: "+check)
+			}
 		}
 	}
 	return reasons
