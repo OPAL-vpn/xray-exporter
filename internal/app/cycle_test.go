@@ -189,7 +189,7 @@ func TestLogProbesReportsUDPFailures(t *testing.T) {
 		LoadUp: &loadDown,
 	}}}
 
-	a.logProbes(exp, []sampler.Job{{Name: "nl1"}})
+	a.logProbes(exp, []sampler.Job{{Name: "nl1"}}, time.Time{})
 
 	out := logs.String()
 	for _, want := range []string{
@@ -209,5 +209,47 @@ func TestLogProbesReportsUDPFailures(t *testing.T) {
 		if strings.Contains(out, unmeasured) {
 			t.Errorf("an unmeasured row was logged as a failure (%q):\n%s", unmeasured, out)
 		}
+	}
+}
+
+// Each config is scheduled on its own last loaded pass, so one the previous
+// cycle never reached is still due.
+func TestScheduleLoadedPerConfig(t *testing.T) {
+	udp := []config.UDPTarget{{Name: "tg-stun-1", Kind: "stun", Addr: "203.0.113.10:3478"}}
+	a := seedApp(t, udp, nil, &config.UDPUnderLoad{URL: "https://mirror.example.org/20mb.bin", IntervalDur: 6 * time.Hour})
+	a.configs = append(a.configs, xraycfg.Config{Name: "nl2"})
+	now := time.Date(2026, 1, 2, 13, 0, 0, 0, time.UTC)
+	a.seed(now)
+	a.snap.SetUDPLoad("nl1", true, now.Add(-10*time.Minute))
+
+	jobs := []sampler.Job{{Name: "nl1"}, {Name: "nl2"}}
+	a.scheduleLoaded(jobs, now)
+	if !jobs[0].SkipLoaded || jobs[1].SkipLoaded {
+		t.Errorf("SkipLoaded = %v, %v, want true, false", jobs[0].SkipLoaded, jobs[1].SkipLoaded)
+	}
+
+	a.scheduleLoaded(jobs, now.Add(6*time.Hour))
+	if jobs[0].SkipLoaded || jobs[1].SkipLoaded {
+		t.Errorf("SkipLoaded = %v, %v in the next slot, want both due", jobs[0].SkipLoaded, jobs[1].SkipLoaded)
+	}
+}
+
+// Between loaded passes the snapshot keeps the last result; logging it again
+// every cycle would repeat one failure for hours.
+func TestLogProbesSkipsOldLoadedPass(t *testing.T) {
+	var logs bytes.Buffer
+	a := &application{logger: slog.New(slog.NewTextHandler(&logs, nil))}
+	start := time.Date(2026, 1, 2, 13, 0, 0, 0, time.UTC)
+	loadDown := false
+	exp := metrics.Export{Configs: []metrics.ConfigExport{{
+		Name:   "nl1",
+		UDPs:   []metrics.UDPExport{{Target: "tg", Load: metrics.LoadLoaded, Measured: true}},
+		LoadUp: &loadDown,
+		LoadAt: start.Add(-time.Minute),
+	}}}
+
+	a.logProbes(exp, []sampler.Job{{Name: "nl1"}}, start)
+	if logs.Len() != 0 {
+		t.Errorf("an old loaded pass was logged:\n%s", logs.String())
 	}
 }

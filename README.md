@@ -156,6 +156,34 @@ The directory source is read at startup and on `SIGHUP`, never on a timer. A
 startup with an empty or unreadable directory is fatal. Its reload errors keep
 their old meaning: a config that fails to start makes the reload an error.
 
+## UDP under load
+
+`udp_under_load` repeats every `udp_targets` burst while a download runs through
+the same tunnel. Loss or RTT that rises only then is congestion.
+
+```yaml
+udp_under_load:
+  url: https://mirror.example.com/100mb.bin
+  interval: 6h          # default: every cycle
+  offset: 20m           # default: 0
+  max_bytes: 20000000   # default: no cap
+```
+
+The URL must be the file itself, because redirects are not followed. If your
+configs route by domain, pick a URL that leaves through the same exit as the UDP
+targets.
+
+Without `interval` and `max_bytes` the download runs in every cycle, as fast as
+the tunnel allows. `interval` gives each config one pass per slot of wall-clock
+time (`6h` means 00:00, 06:00, 12:00 and 18:00 UTC), plus one after a start.
+`offset` shifts the slots, so several exporters do not load the same servers at
+once. `max_bytes` caps one config's downloads in one pass, split evenly between
+the UDP targets. A tunnel fast enough to finish early is not loaded for the rest
+of the burst.
+
+Between passes the `load="loaded"` series keep their last values.
+`xray_udp_timestamp_seconds` shows how old they are.
+
 ## Incy compatibility
 
 The Incy app does not run xray-core. Its core is Ferrum, a separate

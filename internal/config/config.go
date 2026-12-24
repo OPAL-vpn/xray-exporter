@@ -61,9 +61,30 @@ type TCPTarget struct {
 }
 
 // UDPUnderLoad adds the loaded pass: URL is a bulk download run beside every
-// burst, through the same tunnel.
+// burst, through the same tunnel. Interval and MaxBytes bound its traffic:
+// without them it runs every cycle at full speed.
 type UDPUnderLoad struct {
 	URL string `yaml:"url"`
+	// Interval splits wall-clock time into slots, and each config gets one loaded
+	// pass per slot. Offset shifts the slots, so several exporters do not load
+	// the same servers at once.
+	Interval string `yaml:"interval,omitempty"`
+	Offset   string `yaml:"offset,omitempty"`
+	// MaxBytes caps one config's downloads in one pass; 0 means no cap.
+	MaxBytes int64 `yaml:"max_bytes,omitempty"`
+
+	IntervalDur time.Duration `yaml:"-"` // 0 means every cycle
+	OffsetDur   time.Duration `yaml:"-"`
+}
+
+// Due reports whether a config whose last loaded pass was at last needs one now.
+// A zero last is always due.
+func (u *UDPUnderLoad) Due(last, now time.Time) bool {
+	if last.IsZero() || u.IntervalDur <= 0 {
+		return true
+	}
+	slot := func(t time.Time) int64 { return (t.UnixNano() - int64(u.OffsetDur)) / int64(u.IntervalDur) }
+	return slot(now) > slot(last)
 }
 
 // XrayConfigSource selects where full xray client configs come from. Interval is
@@ -281,7 +302,38 @@ func (t *TCPTarget) validate() error {
 }
 
 func (u *UDPUnderLoad) validate() error {
-	return validateAbsoluteHTTPURL(u.URL)
+	if err := validateAbsoluteHTTPURL(u.URL); err != nil {
+		return err
+	}
+	if u.MaxBytes < 0 {
+		return errors.New("max_bytes must not be negative")
+	}
+	if u.Interval == "" {
+		if u.Offset != "" {
+			return errors.New("offset needs an interval")
+		}
+		return nil
+	}
+	interval, err := time.ParseDuration(u.Interval)
+	if err != nil {
+		return fmt.Errorf("interval: %w", err)
+	}
+	if interval <= 0 {
+		return errors.New("interval must be > 0")
+	}
+	u.IntervalDur = interval
+	if u.Offset == "" {
+		return nil
+	}
+	offset, err := time.ParseDuration(u.Offset)
+	if err != nil {
+		return fmt.Errorf("offset: %w", err)
+	}
+	if offset < 0 || offset >= interval {
+		return errors.New("offset must be at least 0 and below interval")
+	}
+	u.OffsetDur = offset
+	return nil
 }
 
 func (f *Ferrum) validate() error {

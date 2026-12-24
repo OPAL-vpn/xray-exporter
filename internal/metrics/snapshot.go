@@ -328,9 +328,8 @@ func (s *Snapshot) SetUDP(config, target, load string, r probe.UDPResult, at tim
 
 // SetUDPLoad records whether the last loaded pass moved bytes; the family is
 // created on the first call because it only exists with under-load configured.
-// The timestamp is accepted for the uniform setter shape but not exposed: the
-// spec has no load-timestamp family.
-func (s *Snapshot) SetUDPLoad(config string, up bool, _ time.Time) {
+// The timestamp is exported for scheduling the next pass but has no metric.
+func (s *Snapshot) SetUDPLoad(config string, up bool, at time.Time) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -338,7 +337,7 @@ func (s *Snapshot) SetUDPLoad(config string, up bool, _ time.Time) {
 	if !ok {
 		return
 	}
-	cfg.udpLoad = &udpLoadState{up: up}
+	cfg.udpLoad = &udpLoadState{at: at, up: up}
 }
 
 // SetTCP records a connect, dropping the connect time when it fails. The

@@ -30,11 +30,15 @@ func (s *Sampler) cycle(ctx context.Context, job Job, in Inputs) {
 		s.measureResolver(ctx, job, in.Resolvers[i])
 	})
 	s.each(ctx, len(in.UDPTargets), func(ctx context.Context, i int) {
-		s.measureUDP(ctx, job, in.UDPTargets[i], metrics.LoadIdle, "")
+		s.measureUDP(ctx, job, in.UDPTargets[i], metrics.LoadIdle, "", 0)
 	})
-	if in.UnderLoadURL != "" {
+	if in.UnderLoadURL != "" && !job.SkipLoaded && len(in.UDPTargets) > 0 {
+		var limit int64
+		if in.UnderLoadMaxBytes > 0 {
+			limit = max(1, in.UnderLoadMaxBytes/int64(len(in.UDPTargets)))
+		}
 		s.each(ctx, len(in.UDPTargets), func(ctx context.Context, i int) {
-			s.measureUDP(ctx, job, in.UDPTargets[i], metrics.LoadLoaded, in.UnderLoadURL)
+			s.measureUDP(ctx, job, in.UDPTargets[i], metrics.LoadLoaded, in.UnderLoadURL, limit)
 		})
 	}
 	s.each(ctx, len(in.TCPTargets), func(ctx context.Context, i int) {
@@ -103,7 +107,7 @@ func (s *Sampler) measureResolver(ctx context.Context, job Job, resolver config.
 // no bytes is discarded too: an unloaded sample would read as no congestion.
 // The discarded pass publishes nothing, so the previous sample and its
 // timestamp stay and staleness remains visible.
-func (s *Sampler) measureUDP(ctx context.Context, job Job, t config.UDPTarget, load, underLoadURL string) {
+func (s *Sampler) measureUDP(ctx context.Context, job Job, t config.UDPTarget, load, underLoadURL string, limit int64) {
 	if ctx.Err() != nil {
 		return
 	}
@@ -116,7 +120,7 @@ func (s *Sampler) measureUDP(ctx context.Context, job Job, t config.UDPTarget, l
 	var bytes int64
 	stop := func() {}
 	if load == metrics.LoadLoaded {
-		stop = s.startDownload(ctx, job, underLoadURL, &bytes)
+		stop = s.startDownload(ctx, job, underLoadURL, limit, &bytes)
 	}
 
 	r := s.probers.STUN(ctx, netutil.LoopbackAddr(job.SocksPort), t.Addr, t.Count, t.SpacingDur, timeout)
@@ -138,12 +142,13 @@ func (s *Sampler) measureUDP(ctx context.Context, job Job, t config.UDPTarget, l
 }
 
 // startDownload keeps a bulk GET in flight for the whole burst: it restarts the
-// download whenever the file ends early, so the burst is never left unloaded.
+// download whenever the file ends early, so the burst is never left unloaded. A
+// positive limit ends the load after that many bytes, even mid-burst.
 // Each loaded burst owns its download because the worker pool runs bursts in
 // parallel. It returns once the download goroutine is committed to its first
 // GET, so the burst starts with the transfer under way; the returned stop
 // cancels the transfer and waits for the byte count.
-func (s *Sampler) startDownload(ctx context.Context, job Job, url string, bytes *int64) (stop func()) {
+func (s *Sampler) startDownload(ctx context.Context, job Job, url string, limit int64, bytes *int64) (stop func()) {
 	dctx, cancel := context.WithCancel(ctx)
 	d := s.probers.Dialer(netutil.LoopbackAddr(job.SocksPort), s.opts.ProbeTimeout)
 
@@ -153,9 +158,10 @@ func (s *Sampler) startDownload(ctx context.Context, job Job, url string, bytes 
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
+		remaining := limit
 		for dctx.Err() == nil {
 			once.Do(func() { close(started) })
-			n, err := s.probers.Download(dctx, d, url)
+			n, err := s.probers.Download(dctx, d, url, remaining)
 			atomic.AddInt64(bytes, n)
 			if err != nil {
 				// A dead URL is not worth retrying inside the burst.
@@ -165,6 +171,12 @@ func (s *Sampler) startDownload(ctx context.Context, job Job, url string, bytes 
 				// An empty body would restart forever, one socks connection per
 				// iteration: stop instead of spinning.
 				return
+			}
+			if limit > 0 {
+				remaining -= n
+				if remaining <= 0 {
+					return
+				}
 			}
 		}
 	}()

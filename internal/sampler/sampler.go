@@ -12,21 +12,26 @@ import (
 	"github.com/OPAL-vpn/xray-exporter/internal/probe"
 )
 
-// Job is one config's metric label and loopback ports.
+// Job is one config's metric label and loopback ports. SkipLoaded leaves out the
+// UDP loaded pass, for a config that is not due one.
 type Job struct {
-	Name      string
-	SocksPort int
-	DNSPort   int
+	Name       string
+	SocksPort  int
+	DNSPort    int
+	SkipLoaded bool
 }
 
 // Inputs are one cycle's configured measurement targets. UnderLoadURL adds the
-// UDP loaded pass; empty disables it.
+// UDP loaded pass; empty disables it. UnderLoadMaxBytes caps one job's downloads
+// in that pass, split evenly between the UDP targets; 0 means no cap.
 type Inputs struct {
 	Targets      []config.Target
 	Resolvers    []config.Resolver
 	UDPTargets   []config.UDPTarget
 	TCPTargets   []config.TCPTarget
 	UnderLoadURL string
+
+	UnderLoadMaxBytes int64
 }
 
 // Options bounds a cycle. Deadline zero means the parent context only.
@@ -47,7 +52,7 @@ type Probers struct {
 	// STUN takes the socks address: the burst probe owns its UDP relay.
 	STUN     func(ctx context.Context, socksAddr, target string, count int, spacing, timeout time.Duration) probe.UDPResult
 	TCP      func(ctx context.Context, d probe.Dialer, addr string, timeout time.Duration) probe.TunnelTCPResult
-	Download func(ctx context.Context, d probe.Dialer, url string) (int64, error)
+	Download func(ctx context.Context, d probe.Dialer, url string, limit int64) (int64, error)
 	// Dialer builds the dialer every probe leaves through.
 	Dialer DialerFactory
 }

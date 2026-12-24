@@ -924,3 +924,57 @@ func TestLoadFerrum(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadUDPUnderLoadSchedule(t *testing.T) {
+	const url = "url: https://mirror.example.org/20mb.bin\n"
+
+	cfg, err := config.Load(writeConfigFile(t, validBody+blockYAML("udp_under_load", url+"interval: 6h\noffset: 20m\nmax_bytes: 19000000")))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if got := cfg.UDPUnderLoad; got.IntervalDur != 6*time.Hour || got.OffsetDur != 20*time.Minute || got.MaxBytes != 19_000_000 {
+		t.Errorf("under load = %+v, want 6h, 20m and 19000000", got)
+	}
+
+	for body, want := range map[string]string{
+		"interval: soon":             "udp_under_load: interval",
+		"interval: 0s":               "udp_under_load: interval must be > 0",
+		"offset: 5m":                 "udp_under_load: offset needs an interval",
+		"interval: 1h\noffset: 1h":   "udp_under_load: offset must be at least 0 and below interval",
+		"interval: 1h\noffset: -1m":  "udp_under_load: offset must be at least 0 and below interval",
+		"interval: 1h\noffset: late": "udp_under_load: offset",
+		"max_bytes: -1":              "udp_under_load: max_bytes must not be negative",
+	} {
+		if got := loadError(t, writeConfigFile(t, validBody+blockYAML("udp_under_load", url+body))); !strings.Contains(got, want) {
+			t.Errorf("%q: error %q does not contain %q", body, got, want)
+		}
+	}
+}
+
+func TestUDPUnderLoadDue(t *testing.T) {
+	at := func(clock string) time.Time {
+		parsed, err := time.Parse(time.RFC3339, "2026-01-02T"+clock+":00Z")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return parsed
+	}
+	sixHours := config.UDPUnderLoad{IntervalDur: 6 * time.Hour, OffsetDur: 20 * time.Minute}
+
+	for _, tc := range []struct {
+		name      string
+		underLoad config.UDPUnderLoad
+		last, now time.Time
+		want      bool
+	}{
+		{name: "never ran", underLoad: sixHours, now: at("07:00"), want: true},
+		{name: "same slot", underLoad: sixHours, last: at("06:21"), now: at("12:19"), want: false},
+		{name: "next slot", underLoad: sixHours, last: at("12:19"), now: at("12:20"), want: true},
+		{name: "clock moved back", underLoad: sixHours, last: at("12:20"), now: at("12:19"), want: false},
+		{name: "every cycle", last: at("12:19"), now: at("12:20"), want: true},
+	} {
+		if got := tc.underLoad.Due(tc.last, tc.now); got != tc.want {
+			t.Errorf("%s: Due = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}

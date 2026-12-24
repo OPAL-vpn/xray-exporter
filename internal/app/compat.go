@@ -136,7 +136,7 @@ func (a *application) compatChecker(cfg *config.Ferrum, core ferrum.Core, name s
 		TCP: func(ctx context.Context, addr string) error {
 			ctx, cancel := context.WithTimeout(ctx, compatDownloadTimeout)
 			defer cancel()
-			n, err := probe.DownloadBytes(ctx, probe.NewSocksDialer(addr, a.env.ProbeTimeout), cfg.DownloadURL)
+			n, err := probe.DownloadBytes(ctx, probe.NewSocksDialer(addr, a.env.ProbeTimeout), cfg.DownloadURL, 0)
 			if err != nil {
 				// The URL may carry credentials, and it is the same for every config.
 				return errors.New(strings.ReplaceAll(err.Error(), cfg.DownloadURL, "download_url"))

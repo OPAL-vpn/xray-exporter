@@ -13,6 +13,7 @@ import (
 func (a *application) cycle(ctx context.Context, deadline time.Duration) {
 	jobs := a.jobs()
 	in, probeDomain := a.inputs()
+	a.scheduleLoaded(jobs, time.Now())
 
 	// The direct probes run beside the tunnel probes; the cycle waits for both.
 	direct := a.probeDirect(ctx, jobNames(jobs))
@@ -36,7 +37,7 @@ func (a *application) cycle(ctx context.Context, deadline time.Duration) {
 	elapsed := time.Since(start)
 
 	exp := a.snap.Export()
-	a.logProbes(exp, jobs)
+	a.logProbes(exp, jobs, start)
 	for _, cfg := range exp.Configs {
 		if hasJob(jobs, cfg.Name) && health.Overran(cfg.Cycle, deadline) {
 			a.logger.Warn("cycle overrun", "config", cfg.Name, "duration", cfg.Cycle.Duration)
@@ -46,12 +47,14 @@ func (a *application) cycle(ctx context.Context, deadline time.Duration) {
 }
 
 // logProbes logs why each probe failed; this is the only place the error behind
-// an up=0 gauge is visible.
-func (a *application) logProbes(exp metrics.Export, jobs []sampler.Job) {
+// an up=0 gauge is visible. A loaded pass that ended before start was logged by
+// the cycle that ran it.
+func (a *application) logProbes(exp metrics.Export, jobs []sampler.Job, start time.Time) {
 	for _, cfg := range exp.Configs {
 		if !hasJob(jobs, cfg.Name) {
 			continue
 		}
+		loadedNow := !cfg.LoadAt.Before(start)
 		for _, target := range cfg.Targets {
 			if target.HasDNS {
 				a.logProbe("dns", cfg.Name, "target", target.Target, target.DNS.Up, target.DNS.Err)
@@ -66,7 +69,7 @@ func (a *application) logProbes(exp metrics.Export, jobs []sampler.Job) {
 			}
 		}
 		for _, udp := range cfg.UDPs {
-			if !udp.Measured {
+			if !udp.Measured || (udp.Load == metrics.LoadLoaded && !loadedNow) {
 				continue
 			}
 			a.logProbe("udp", cfg.Name, "target", udp.Target, udp.Result.Up, udp.Result.Err, "load", udp.Load)
@@ -77,7 +80,7 @@ func (a *application) logProbes(exp metrics.Export, jobs []sampler.Job) {
 			}
 			a.logProbe("tcp", cfg.Name, "target", tcp.Target, tcp.Result.Up, tcp.Result.Err)
 		}
-		if cfg.LoadUp != nil && !*cfg.LoadUp {
+		if loadedNow && cfg.LoadUp != nil && !*cfg.LoadUp {
 			a.logger.Warn("under-load download moved no bytes", "config", cfg.Name)
 		}
 	}
@@ -151,6 +154,26 @@ func (a *application) jobs() []sampler.Job {
 	return jobs
 }
 
+// scheduleLoaded marks the jobs that already had their loaded pass in the current
+// interval of udp_under_load. The snapshot remembers the last pass, so a reload
+// does not repeat it, and a config the previous cycle never reached stays due.
+func (a *application) scheduleLoaded(jobs []sampler.Job, now time.Time) {
+	a.mu.RLock()
+	underLoad := a.exporterConfig.UDPUnderLoad
+	a.mu.RUnlock()
+	if underLoad == nil {
+		return
+	}
+
+	last := make(map[string]time.Time, len(jobs))
+	for _, cfg := range a.snap.Export().Configs {
+		last[cfg.Name] = cfg.LoadAt
+	}
+	for i := range jobs {
+		jobs[i].SkipLoaded = !underLoad.Due(last[jobs[i].Name], now)
+	}
+}
+
 // inputs returns one cycle's configured targets; the probe domain stays a
 // separate return because the sampler takes it as an option.
 func (a *application) inputs() (sampler.Inputs, string) {
@@ -166,6 +189,7 @@ func (a *application) inputs() (sampler.Inputs, string) {
 	}
 	if cfg.UDPUnderLoad != nil {
 		in.UnderLoadURL = cfg.UDPUnderLoad.URL
+		in.UnderLoadMaxBytes = cfg.UDPUnderLoad.MaxBytes
 	}
 	return in, cfg.DNSProbeDomain
 }

@@ -26,6 +26,8 @@ type ConfigExport struct {
 	TCPs        []TCPExport
 	// LoadUp is nil until a loaded pass has reported, or when under-load is off.
 	LoadUp *bool
+	// LoadAt is when that pass ended; zero while LoadUp is nil.
+	LoadAt time.Time
 	// Entry is nil until a direct connect ran or when entry_tcp is off.
 	Entry *EntryExport
 	// Compat is each check's result on Ferrum by name; nil until one ran.
@@ -109,6 +111,7 @@ func exportConfig(name string, cfg *configState) ConfigExport {
 	if cfg.udpLoad != nil {
 		loadUp := cfg.udpLoad.up
 		row.LoadUp = &loadUp
+		row.LoadAt = cfg.udpLoad.at
 	}
 
 	if cfg.entry != nil {

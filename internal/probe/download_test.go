@@ -25,7 +25,7 @@ func TestDownloadBytesCounts(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	n, err := probe.DownloadBytes(context.Background(), &redirectDialer{}, srv.URL)
+	n, err := probe.DownloadBytes(context.Background(), &redirectDialer{}, srv.URL, 0)
 	if err != nil {
 		t.Fatalf("download %s: %v", srv.URL, err)
 	}
@@ -46,7 +46,7 @@ func TestDownloadBytesStatusError(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	n, err := probe.DownloadBytes(context.Background(), &redirectDialer{}, srv.URL)
+	n, err := probe.DownloadBytes(context.Background(), &redirectDialer{}, srv.URL, 0)
 	if err == nil {
 		t.Fatalf("404: err = nil, want an error naming the status")
 	}
@@ -68,7 +68,7 @@ func TestDownloadBytesRedirectYieldsNoLoad(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	n, err := probe.DownloadBytes(context.Background(), &redirectDialer{}, srv.URL)
+	n, err := probe.DownloadBytes(context.Background(), &redirectDialer{}, srv.URL, 0)
 	if err == nil {
 		t.Fatalf("302: err = nil, want an error naming the status")
 	}
@@ -116,11 +116,44 @@ func TestDownloadBytesContextCancel(t *testing.T) {
 		cancel()
 	}()
 
-	n, err := probe.DownloadBytes(ctx, &redirectDialer{}, srv.URL)
+	n, err := probe.DownloadBytes(ctx, &redirectDialer{}, srv.URL, 0)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 	if n <= 0 || n >= chunks*chunkSize {
 		t.Errorf("bytes = %d, want a partial count in (0, %d)", n, chunks*chunkSize)
+	}
+}
+
+// TestDownloadBytesLimit pins that a limited download moves exactly the limit,
+// whether or not the server honours the Range.
+func TestDownloadBytesLimit(t *testing.T) {
+	const limit = 100_000
+	file := bytes.Repeat([]byte("x"), 1<<20)
+
+	for _, tc := range []struct {
+		name    string
+		handler http.HandlerFunc
+	}{
+		{name: "range", handler: func(w http.ResponseWriter, r *http.Request) {
+			if got := r.Header.Get("Range"); got != "bytes=0-99999" {
+				t.Errorf("Range = %q, want bytes=0-99999", got)
+			}
+			http.ServeContent(w, r, "file.bin", time.Time{}, bytes.NewReader(file))
+		}},
+		{name: "range ignored", handler: func(w http.ResponseWriter, _ *http.Request) { w.Write(file) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(tc.handler)
+			t.Cleanup(srv.Close)
+
+			n, err := probe.DownloadBytes(context.Background(), &redirectDialer{}, srv.URL, limit)
+			if err != nil {
+				t.Fatalf("download: %v", err)
+			}
+			if n != limit {
+				t.Errorf("bytes = %d, want %d", n, limit)
+			}
+		})
 	}
 }

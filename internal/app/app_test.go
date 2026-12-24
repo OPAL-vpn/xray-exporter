@@ -818,7 +818,7 @@ func TestLogProbesReportsEachOutcome(t *testing.T) {
 		},
 	}}
 
-	a.logProbes(exp, []sampler.Job{{Name: "nl1"}})
+	a.logProbes(exp, []sampler.Job{{Name: "nl1"}}, time.Time{})
 
 	out := logs.String()
 	for _, want := range []string{

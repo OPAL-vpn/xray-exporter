@@ -49,6 +49,9 @@ dns_resolvers:
 # the exporter does not follow redirects.
 # udp_under_load:
 #   url: https://mirror.example.com/20mb.bin
+#   interval: 6h                # default: every cycle
+#   offset: 20m                 # shifts the runs, so several exporters take turns
+#   max_bytes: 20000000         # per config and run; default: no cap
 
 # Omit this block to skip the checks against Incy's core. The README says where
 # the library comes from.

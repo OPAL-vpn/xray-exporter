@@ -108,7 +108,7 @@ func TestMeasureUDPRestartsFinishedDownload(t *testing.T) {
 	p := (&fakeProbers{}).probers()
 	var downloads, stuns int32
 	restarted := make(chan struct{})
-	p.Download = func(context.Context, probe.Dialer, string) (int64, error) {
+	p.Download = func(context.Context, probe.Dialer, string, int64) (int64, error) {
 		if atomic.AddInt32(&downloads, 1) == 2 {
 			close(restarted)
 		}
@@ -149,7 +149,7 @@ func TestMeasureUDPStopsOnEmptyDownload(t *testing.T) {
 
 	p := (&fakeProbers{}).probers()
 	var downloads int32
-	p.Download = func(context.Context, probe.Dialer, string) (int64, error) {
+	p.Download = func(context.Context, probe.Dialer, string, int64) (int64, error) {
 		atomic.AddInt32(&downloads, 1)
 		return 0, nil
 	}
@@ -187,7 +187,7 @@ func TestMeasureUDPSumsBytesAcrossDownloads(t *testing.T) {
 	p := (&fakeProbers{}).probers()
 	var downloads int32
 	second := make(chan struct{})
-	p.Download = func(context.Context, probe.Dialer, string) (int64, error) {
+	p.Download = func(context.Context, probe.Dialer, string, int64) (int64, error) {
 		switch atomic.AddInt32(&downloads, 1) {
 		case 1:
 			return 4096, nil
@@ -394,5 +394,67 @@ func TestCycleUsesConfiguredTimeout(t *testing.T) {
 		if call.timeout != want[call.target] {
 			t.Errorf("STUN timeout for %s = %v, want %v", call.target, call.timeout, want[call.target])
 		}
+	}
+}
+
+// TestMeasureUDPCapsLoadedDownloads pins the traffic cap: the targets share
+// UnderLoadMaxBytes, and a short file is restarted only for what is left of it.
+func TestMeasureUDPCapsLoadedDownloads(t *testing.T) {
+	const fileSize = 40
+	snap := metrics.New()
+	targets := []config.UDPTarget{udpTarget("a", "203.0.113.10:3478"), udpTarget("b", "203.0.113.11:3478")}
+	snap.Seed("nl1", nil, nil, seedTime)
+	snap.SeedUDP("nl1", targets, []string{"idle", "loaded"}, seedTime)
+
+	p := (&fakeProbers{}).probers()
+	var moved, stuns int64
+	done := make(chan struct{})
+	p.Download = func(_ context.Context, _ probe.Dialer, _ string, limit int64) (int64, error) {
+		n := min(limit, fileSize)
+		if atomic.AddInt64(&moved, n) == 200 {
+			close(done)
+		}
+		return n, nil
+	}
+	p.STUN = func(context.Context, string, string, int, time.Duration, time.Duration) probe.UDPResult {
+		// Hold the loaded bursts open until the cap is spent.
+		if atomic.AddInt64(&stuns, 1) > 2 {
+			select {
+			case <-done:
+			case <-time.After(2 * time.Second):
+			}
+			time.Sleep(20 * time.Millisecond)
+		}
+		return probe.UDPResult{Up: true, Sent: 20, Replies: 20}
+	}
+
+	New(snap, p, testOptions("example.com")).Cycle(context.Background(), []Job{{Name: "nl1", SocksPort: 1080}}, Inputs{
+		UDPTargets:        targets,
+		UnderLoadURL:      underLoadURL,
+		UnderLoadMaxBytes: 200,
+	})
+
+	if got := atomic.LoadInt64(&moved); got != 200 {
+		t.Errorf("moved %d bytes, want exactly the cap of 200", got)
+	}
+}
+
+func TestCycleSkipsLoadedPassWhenNotDue(t *testing.T) {
+	snap := metrics.New()
+	snap.Seed("nl1", nil, nil, seedTime)
+	snap.SeedUDP("nl1", []config.UDPTarget{udpTarget("tg", "203.0.113.10:3478")}, []string{"idle", "loaded"}, seedTime)
+
+	fake := &fakeProbers{stunResult: probe.UDPResult{Up: true, Sent: 20, Replies: 20}, downloadBytes: 1}
+	New(snap, fake.probers(), testOptions("example.com")).Cycle(context.Background(),
+		[]Job{{Name: "nl1", SocksPort: 1080, SkipLoaded: true}}, Inputs{
+			UDPTargets:   []config.UDPTarget{udpTarget("tg", "203.0.113.10:3478")},
+			UnderLoadURL: underLoadURL,
+		})
+
+	if calls := fake.stunCallsSnapshot(); len(calls) != 1 {
+		t.Errorf("STUN called %d times, want 1: idle only", len(calls))
+	}
+	if downloads := fake.downloadCallsSnapshot(); len(downloads) != 0 {
+		t.Errorf("downloads = %v, want none", downloads)
 	}
 }

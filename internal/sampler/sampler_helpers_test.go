@@ -113,7 +113,7 @@ func (f *fakeProbers) tcp(ctx context.Context, _ probe.Dialer, addr string, time
 	return result
 }
 
-func (f *fakeProbers) download(ctx context.Context, _ probe.Dialer, url string) (int64, error) {
+func (f *fakeProbers) download(ctx context.Context, _ probe.Dialer, url string, _ int64) (int64, error) {
 	f.enter()
 	defer f.leave()
 
