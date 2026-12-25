@@ -52,6 +52,8 @@ func TestSlowObservatoryLeavesProfileAlone(t *testing.T) {
 		"burst already slower": `{"burstObservatory": {"pingConfig": {"interval": "30m", "sampling": 2}}}`,
 		"plain already slower": `{"observatory": {"probeInterval": "1h"}}`,
 		"burst already equal":  `{"burstObservatory": {"pingConfig": {"interval": "10m", "sampling": 1}}}`,
+		"an array":             `[]`,
+		"a string":             `"x"`,
 	} {
 		out, err := SlowObservatory([]byte(raw), 10*time.Minute)
 		if err != nil || string(out) != raw {

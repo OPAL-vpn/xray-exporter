@@ -23,11 +23,15 @@ func SlowObservatory(raw []byte, interval time.Duration) ([]byte, error) {
 	if !json.Valid(raw) {
 		return nil, errors.New("invalid JSON")
 	}
-	var doc map[string]any
+	var value any
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.UseNumber() // keep every number as written
-	if err := dec.Decode(&doc); err != nil {
+	if err := dec.Decode(&value); err != nil {
 		return nil, fmt.Errorf("invalid JSON: %w", err)
+	}
+	doc, isObject := value.(map[string]any)
+	if !isObject {
+		return raw, nil
 	}
 
 	changed := false
