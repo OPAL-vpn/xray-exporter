@@ -156,6 +156,18 @@ The directory source is read at startup and on `SIGHUP`, never on a timer. A
 startup with an empty or unreadable directory is fatal. Its reload errors keep
 their old meaning: a config that fails to start makes the reload an error.
 
+### Slower observatory probes
+
+A config with an `observatory` or a `burstObservatory` probes its own paths, by default every minute, and those connections are made by every copy the exporter runs. `observatory_interval` (a duration, at least `1m`) slows them:
+
+```yaml
+observatory_interval: 10m
+```
+
+It never makes probes faster: a config whose own interval is longer keeps it. A `burstObservatory` that is slowed also gets a sampling of 1. Without the key every config runs exactly as fetched.
+
+The cost is that the exporter's copy of a balancer notices a dead path only after one or two intervals. With `10m` a balancer config can therefore read as down for up to 20 minutes while a client, which keeps its own interval, has already moved on.
+
 ## UDP under load
 
 `udp_under_load` repeats every `udp_targets` burst while a download runs through

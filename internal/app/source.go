@@ -88,7 +88,33 @@ func (a *application) fetchSource(ctx context.Context) ([]xraycfg.Config, error)
 		return nil, err
 	}
 	a.snap.SetFetchSuccess(time.Now())
+	a.slowObservatories(cfgs)
 	return cfgs, nil
+}
+
+// slowObservatories applies observatory_interval to a fetched set. It runs here
+// so that every user of a set, instances and compatibility checks alike, gets
+// the same bytes. A config it cannot read is kept as it came and fails wherever
+// it would have failed without the setting.
+func (a *application) slowObservatories(cfgs []xraycfg.Config) {
+	a.mu.RLock()
+	var interval time.Duration
+	if a.exporterConfig != nil {
+		interval = a.exporterConfig.ObservatoryIntervalDur
+	}
+	a.mu.RUnlock()
+	if interval <= 0 {
+		return
+	}
+
+	for i := range cfgs {
+		raw, err := xraycfg.SlowObservatory(cfgs[i].Raw, interval)
+		if err != nil {
+			a.logger.Warn("observatory_interval not applied", "config", cfgs[i].Name)
+			continue
+		}
+		cfgs[i].Raw = raw
+	}
 }
 
 // initialConfigs fetches the first set. A directory source must yield at least

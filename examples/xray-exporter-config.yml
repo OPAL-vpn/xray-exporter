@@ -20,6 +20,8 @@ dns_resolvers:
 #   refresh: 5m
 #   user_agent: INCY/4.0.8/android   # fetch the URL as this app; default: the /json endpoint
 
+# observatory_interval: 10m   # slow the latency probes the configs run themselves; default: as in the config
+
 # Omit this block to send no traffic outside a tunnel. An empty block
 # (`reachability: {}`) only looks up the network the host is on.
 # reachability:

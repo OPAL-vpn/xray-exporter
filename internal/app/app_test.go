@@ -1375,6 +1375,49 @@ func TestRefreshUnchangedMissingInstanceRetries(t *testing.T) {
 	}
 }
 
+func TestFetchSourceSlowsTheObservatory(t *testing.T) {
+	const profile = `{"observatory": {"probeInterval": "60s"}, "outbounds": [{"protocol": "freedom"}]}`
+	dir := t.TempDir()
+	for name, body := range map[string]string{"a": profile, "broken": "{"} {
+		if err := os.WriteFile(filepath.Join(dir, name+".json"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a := &application{
+		logger:         testDiscardLogger(),
+		snap:           metrics.New(),
+		source:         xraycfg.Directory{Path: dir},
+		policy:         directoryPolicy(),
+		exporterConfig: &config.ExporterConfig{},
+	}
+
+	fetch := func() map[string]string {
+		t.Helper()
+		cfgs, err := a.fetchSource(context.Background())
+		if err != nil {
+			t.Fatalf("fetchSource: %v", err)
+		}
+		got := map[string]string{}
+		for _, cfg := range cfgs {
+			got[cfg.Name] = string(cfg.Raw)
+		}
+		return got
+	}
+
+	if got := fetch(); got["a"] != profile {
+		t.Errorf("without an interval: %s, want the profile byte for byte", got["a"])
+	}
+	// What a reload does: it publishes the new exporter config, then fetches.
+	a.exporterConfig = &config.ExporterConfig{ObservatoryIntervalDur: 10 * time.Minute}
+	got := fetch()
+	if !strings.Contains(got["a"], `"probeInterval":"10m0s"`) {
+		t.Errorf("with 10m: %s, want the slower interval", got["a"])
+	}
+	if got["broken"] != "{" {
+		t.Errorf("a broken config = %q, want it passed on unchanged", got["broken"])
+	}
+}
+
 // testDiscardLogger returns a logger that drops every record.
 func testDiscardLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))

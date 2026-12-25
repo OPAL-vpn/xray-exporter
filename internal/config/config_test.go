@@ -978,3 +978,26 @@ func TestUDPUnderLoadDue(t *testing.T) {
 		}
 	}
 }
+
+func TestLoadObservatoryInterval(t *testing.T) {
+	cfg, err := config.Load(writeConfigFile(t, validBody))
+	if err != nil {
+		t.Fatalf("without the key: %v", err)
+	}
+	if cfg.ObservatoryIntervalDur != 0 {
+		t.Fatalf("without the key: interval %v, want 0", cfg.ObservatoryIntervalDur)
+	}
+	cfg, err = config.Load(writeConfigFile(t, validBody+"observatory_interval: 10m\n"))
+	if err != nil {
+		t.Fatalf("10m: %v", err)
+	}
+	if cfg.ObservatoryIntervalDur != 10*time.Minute {
+		t.Fatalf("10m: interval %v", cfg.ObservatoryIntervalDur)
+	}
+	for _, bad := range []string{"0", "-5m", "30s", "soon"} {
+		_, err := config.Load(writeConfigFile(t, validBody+"observatory_interval: "+bad+"\n"))
+		if err == nil || !strings.Contains(err.Error(), "observatory_interval") {
+			t.Errorf("%q: err = %v, want one that names observatory_interval", bad, err)
+		}
+	}
+}
