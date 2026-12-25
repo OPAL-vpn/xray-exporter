@@ -158,15 +158,33 @@ their old meaning: a config that fails to start makes the reload an error.
 
 ### Slower observatory probes
 
-A config with an `observatory` or a `burstObservatory` probes its own paths, by default every minute, and those connections are made by every copy the exporter runs. `observatory_interval` (a duration, at least `1m`) slows them:
+A config with an `observatory` or a `burstObservatory` probes its own paths (by
+default a burst one every minute, a plain one every 10 seconds), and those
+connections are made by every copy the exporter runs. `observatory_interval` (a
+duration, at least `1m`) slows them:
 
 ```yaml
 observatory_interval: 10m
 ```
 
-It never makes probes faster: a config whose own interval is longer keeps it. A `burstObservatory` that is slowed also gets a sampling of 1. Without the key every config runs exactly as fetched.
+It never makes probes faster: a config whose own interval is longer keeps it. An
+observatory Xray would not accept (no `pingConfig`, or an interval or sampling of
+the wrong type) is left as it is. Without the key every config runs exactly as
+fetched.
 
-The cost is that the exporter's copy of a balancer notices a dead path only after one or two intervals. With `10m` a balancer config can therefore read as down for up to 20 minutes while a client, which keeps its own interval, has already moved on.
+The cost is that the exporter's copy of a balancer notices a dead path later than
+a client does, which keeps its own interval. With a `burstObservatory` it takes
+one or two intervals: with `10m` a balancer config can read as down for up to 20
+minutes while a client has already moved on. A slowed `burstObservatory` also gets
+a sampling of 1, so one failed probe marks a healthy path dead until its next
+probe, up to two intervals later.
+
+A plain `observatory` without `enableConcurrency` probes one path, sleeps the
+whole interval and only then probes the next, so it needs one interval per path.
+With `10m` and six paths a full pass takes about an hour, a dead path can go
+unnoticed that long, and after a start the sixth path has no result for about 50
+minutes: a `leastPing` balancer that selects only late paths uses its fallback
+until then.
 
 ## UDP under load
 

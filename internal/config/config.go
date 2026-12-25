@@ -104,8 +104,8 @@ type XrayConfigSource struct {
 // changes with the config or the app, not with the network.
 const defaultFerrumInterval = 30 * time.Minute
 
-// minObservatoryInterval is xray's own default, so a shorter setting could
-// never slow anything.
+// minObservatoryInterval is the default interval of xray's burst observatory.
+// The plain one's default is shorter, 10 seconds.
 const minObservatoryInterval = time.Minute
 
 // Ferrum turns on the compatibility checks against the core inside the Incy
