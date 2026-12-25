@@ -1377,14 +1377,16 @@ func TestRefreshUnchangedMissingInstanceRetries(t *testing.T) {
 
 func TestFetchSourceSlowsTheObservatory(t *testing.T) {
 	const profile = `{"observatory": {"probeInterval": "60s"}, "outbounds": [{"protocol": "freedom"}]}`
+	const broken = `{"outbounds": [{"settings": {"id": "secret-credential"}}`
 	dir := t.TempDir()
-	for name, body := range map[string]string{"a": profile, "broken": "{"} {
+	for name, body := range map[string]string{"a": profile, "broken": broken} {
 		if err := os.WriteFile(filepath.Join(dir, name+".json"), []byte(body), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
+	var logs bytes.Buffer
 	a := &application{
-		logger:         testDiscardLogger(),
+		logger:         slog.New(slog.NewTextHandler(&logs, nil)),
 		snap:           metrics.New(),
 		source:         xraycfg.Directory{Path: dir},
 		policy:         directoryPolicy(),
@@ -1413,8 +1415,13 @@ func TestFetchSourceSlowsTheObservatory(t *testing.T) {
 	if !strings.Contains(got["a"], `"probeInterval":"10m0s"`) {
 		t.Errorf("with 10m: %s, want the slower interval", got["a"])
 	}
-	if got["broken"] != "{" {
+	if got["broken"] != broken {
 		t.Errorf("a broken config = %q, want it passed on unchanged", got["broken"])
+	}
+	// The whole line: a config holds credentials, so nothing but its name.
+	warning := `level=WARN msg="observatory_interval not applied" config=broken` + "\n"
+	if out := logs.String(); !strings.HasSuffix(out, warning) || strings.Contains(out, "secret-credential") {
+		t.Errorf("log = %q, want a warning that names only the config", out)
 	}
 }
 
