@@ -104,6 +104,10 @@ type XrayConfigSource struct {
 // changes with the config or the app, not with the network.
 const defaultFerrumInterval = 30 * time.Minute
 
+// minObservatoryInterval is the default interval of xray's burst observatory.
+// The plain one's default is shorter, 10 seconds.
+const minObservatoryInterval = time.Minute
+
 // Ferrum turns on the compatibility checks against the core inside the Incy
 // app. Without the block none of them run.
 type Ferrum struct {
@@ -129,6 +133,10 @@ type ExporterConfig struct {
 	TCPTargets       []TCPTarget       `yaml:"tcp_targets,omitempty"`
 	UDPUnderLoad     *UDPUnderLoad     `yaml:"udp_under_load,omitempty"`
 	Ferrum           *Ferrum           `yaml:"ferrum,omitempty"`
+	// ObservatoryInterval slows the probes the configs run themselves. A zero
+	// ObservatoryIntervalDur leaves each config's own interval.
+	ObservatoryInterval    string        `yaml:"observatory_interval,omitempty"`
+	ObservatoryIntervalDur time.Duration `yaml:"-"`
 }
 
 func Load(path string) (*ExporterConfig, error) {
@@ -211,7 +219,26 @@ func (c *ExporterConfig) validate() error {
 		}
 	}
 
+	if err := c.validateObservatoryInterval(); err != nil {
+		return fmt.Errorf("observatory_interval: %w", err)
+	}
+
 	return validateUpstream(c.DNSUpstream)
+}
+
+func (c *ExporterConfig) validateObservatoryInterval() error {
+	if c.ObservatoryInterval == "" {
+		return nil
+	}
+	interval, err := time.ParseDuration(c.ObservatoryInterval)
+	if err != nil {
+		return err
+	}
+	if interval < minObservatoryInterval {
+		return fmt.Errorf("must be at least %s", minObservatoryInterval)
+	}
+	c.ObservatoryIntervalDur = interval
+	return nil
 }
 
 // validateUDPAndTCP checks the optional UDP and TCP target blocks and parses
