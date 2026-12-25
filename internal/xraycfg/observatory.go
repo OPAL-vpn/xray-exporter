@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -36,14 +37,8 @@ func SlowObservatory(raw []byte, interval time.Duration) ([]byte, error) {
 
 	changed := false
 	for _, burst := range objects(doc, "burstObservatory") {
-		pings := objects(burst, "pingConfig")
-		if len(pings) == 0 {
-			ping := make(map[string]any)
-			replaceKey(burst, "pingConfig", ping)
-			pings = append(pings, ping)
-		}
-		for _, ping := range pings {
-			own := shortestInterval(ping, "interval")
+		for _, ping := range readablePingConfigs(burst) {
+			own, _ := shortestInterval(ping, "interval")
 			if own > interval || own == interval && singleSample(ping) {
 				continue
 			}
@@ -53,7 +48,7 @@ func SlowObservatory(raw []byte, interval time.Duration) ([]byte, error) {
 		}
 	}
 	for _, plain := range objects(doc, "observatory") {
-		if shortestInterval(plain, "probeInterval") >= interval {
+		if own, readable := shortestInterval(plain, "probeInterval"); !readable || own >= interval {
 			continue
 		}
 		replaceKey(plain, "probeInterval", interval.String())
@@ -89,10 +84,47 @@ func replaceKey(obj map[string]any, name string, value any) {
 	obj[name] = value
 }
 
-// shortestInterval is the shortest duration stored under name. A missing or
-// unreadable one counts as zero: xray's own default, one minute, is shorter
-// than any interval worth setting.
-func shortestInterval(obj map[string]any, name string) time.Duration {
+// readablePingConfigs returns the pingConfig objects of a burst observatory, or
+// nothing when xray would refuse it: without a pingConfig object, or with an
+// interval or sampling of the wrong type. Rewriting such a config could make it
+// start, and it would be reported as running while no client can run it.
+func readablePingConfigs(burst map[string]any) []map[string]any {
+	var pings []map[string]any
+	for key, value := range burst {
+		if !strings.EqualFold(key, "pingConfig") {
+			continue
+		}
+		ping, isObject := value.(map[string]any)
+		if !isObject {
+			return nil
+		}
+		if _, readable := shortestInterval(ping, "interval"); !readable || !readableSampling(ping) {
+			return nil
+		}
+		pings = append(pings, ping)
+	}
+	return pings
+}
+
+// readableSampling reports whether xray can read every sampling as an integer.
+func readableSampling(ping map[string]any) bool {
+	for key, value := range ping {
+		if !strings.EqualFold(key, "sampling") || value == nil {
+			continue
+		}
+		number, _ := value.(json.Number)
+		if _, err := strconv.Atoi(number.String()); err != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// shortestInterval is the shortest duration stored under name, and false when
+// xray could not read one of them. A missing one counts as zero: xray's
+// defaults, one minute for the burst kind and 10 seconds for the plain one, are
+// shorter than any interval worth setting.
+func shortestInterval(obj map[string]any, name string) (time.Duration, bool) {
 	var shortest time.Duration
 	found := false
 	for key, value := range obj {
@@ -102,13 +134,13 @@ func shortestInterval(obj map[string]any, name string) time.Duration {
 		text, _ := value.(string)
 		d, err := time.ParseDuration(text)
 		if err != nil {
-			return 0
+			return 0, false
 		}
 		if !found || d < shortest {
 			shortest, found = d, true
 		}
 	}
-	return shortest
+	return shortest, true
 }
 
 // singleSample reports whether the sampling window is already one interval.

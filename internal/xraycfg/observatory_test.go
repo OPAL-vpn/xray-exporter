@@ -62,10 +62,36 @@ func TestSlowObservatoryLeavesProfileAlone(t *testing.T) {
 	}
 }
 
+// Xray refuses to start each of these, so rewriting one would report a broken
+// config as running.
+func TestSlowObservatoryKeepsWhatXrayRejects(t *testing.T) {
+	for name, raw := range map[string]string{
+		"no pingConfig":           `{"burstObservatory": {"subjectSelector": ["p-"]}}`,
+		"a null pingConfig":       `{"burstObservatory": {"pingConfig": null}}`,
+		"pingConfig is an array":  `{"burstObservatory": {"pingConfig": []}}`,
+		"a numeric interval":      `{"burstObservatory": {"pingConfig": {"interval": 60}}}`,
+		"a null interval":         `{"burstObservatory": {"pingConfig": {"interval": null}}}`,
+		"an unknown unit":         `{"burstObservatory": {"pingConfig": {"interval": "1 minute"}}}`,
+		"a string sampling":       `{"burstObservatory": {"pingConfig": {"interval": "1m", "sampling": "3"}}}`,
+		"a fractional sampling":   `{"burstObservatory": {"pingConfig": {"interval": "1m", "sampling": 1.5}}}`,
+		"a numeric probeInterval": `{"observatory": {"probeInterval": 60}}`,
+	} {
+		out, err := SlowObservatory([]byte(raw), 10*time.Minute)
+		if err != nil || string(out) != raw {
+			t.Errorf("%s: got %s, err %v, want the input unchanged", name, out, err)
+		}
+	}
+}
+
 func TestSlowObservatoryDefaultsAndErrors(t *testing.T) {
-	out, err := SlowObservatory([]byte(`{"burstObservatory": {"subjectSelector": ["p-"]}}`), 10*time.Minute)
-	if err != nil || !bytes.Contains(out, []byte(`"interval":"10m0s"`)) {
-		t.Errorf("a missing pingConfig: got %s, err %v, want the interval added", out, err)
+	for name, raw := range map[string]string{
+		"no interval":     `{"burstObservatory": {"pingConfig": {}}}`,
+		"a null sampling": `{"burstObservatory": {"pingConfig": {"sampling": null}}}`,
+	} {
+		out, err := SlowObservatory([]byte(raw), 10*time.Minute)
+		if err != nil || !bytes.Contains(out, []byte(`{"interval":"10m0s","sampling":1}`)) {
+			t.Errorf("%s: got %s, err %v, want the interval added", name, out, err)
+		}
 	}
 	if _, err := SlowObservatory([]byte("{"), time.Minute); err == nil {
 		t.Error("invalid JSON: want an error")
@@ -76,7 +102,6 @@ func TestSlowObservatoryOtherSpellingsAndSampling(t *testing.T) {
 	for name, raw := range map[string]string{
 		"pingConfig in another spelling": `{"burstObservatory": {"pingconfig": {"interval": "1m", "Sampling": 3}}}`,
 		"equal interval, longer window":  `{"burstObservatory": {"pingConfig": {"interval": "10m", "sampling": 3}}}`,
-		"interval Xray cannot read":      `{"burstObservatory": {"pingConfig": {"interval": 60}}}`,
 	} {
 		out, err := SlowObservatory([]byte(raw), 10*time.Minute)
 		want := `{"interval":"10m0s","sampling":1}}}`
