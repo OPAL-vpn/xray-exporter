@@ -47,7 +47,7 @@ func (e *StartError) Unwrap() error { return e.Err }
 // the socks inbound accepts. A failed start returns *StartError for the caller
 // to log.
 func Start(cfg xraycfg.Config, up xraycfg.Upstream, logLevel string, logger *slog.Logger) (*Instance, error) {
-	inst, err := start(cfg, up, logLevel, logger)
+	inst, err := RetryPortTaken(func() (*Instance, error) { return start(cfg, up, logLevel, logger) })
 	if err != nil {
 		return nil, &StartError{Config: cfg.Name, Err: err}
 	}

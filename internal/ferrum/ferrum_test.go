@@ -50,6 +50,36 @@ func TestStartFailures(t *testing.T) {
 	}
 }
 
+// A port taken between its reservation and Ferrum's bind is not a verdict on the
+// config, so the start is repeated.
+func TestStartRetriesATakenPort(t *testing.T) {
+	const config = `{"outbounds":[{"protocol":"freedom"}]}`
+	taken := `echo "error config error: io error: Address already in use (os error 98)" >&3; exit 1`
+	cases := []struct {
+		name, script, want string
+		starts             int
+	}{
+		{"taken once", `[ $(wc -l < "$0.starts") -gt 1 ] && { echo "error invalid UUID" >&3; exit 1; }; ` + taken, "invalid UUID", 2},
+		{"always taken", taken, "Address already in use", 3},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			core := runner(t, `echo start >> "$0.starts"; echo "version 1" >&3; read -r n; `+tc.script)
+			_, err := core.Start(context.Background(), []byte(config))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("error = %v, want %q", err, tc.want)
+			}
+			starts, err := os.ReadFile(core.Runner + ".starts")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := strings.Count(string(starts), "start"); got != tc.starts {
+				t.Errorf("starts = %d, want %d", got, tc.starts)
+			}
+		})
+	}
+}
+
 func TestStartStopsAHungRunner(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

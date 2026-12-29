@@ -3,6 +3,7 @@ package xrayproc
 import (
 	"fmt"
 	"net"
+	"strings"
 	"time"
 
 	"github.com/OPAL-vpn/xray-exporter/internal/netutil"
@@ -13,6 +14,8 @@ const (
 	readyTimeout      = 10 * time.Second
 	readyPollInterval = 100 * time.Millisecond
 	dialTimeout       = 100 * time.Millisecond
+	// startAttempts bounds the starts of one instance whose ports were taken.
+	startAttempts = 3
 )
 
 // FreePort reserves and releases a loopback TCP port for xray to bind.
@@ -66,6 +69,23 @@ func AllocatePorts() (xraycfg.Ports, error) {
 		}
 	}
 	return xraycfg.Ports{Socks: socks, DNS: dns}, nil
+}
+
+// RetryPortTaken calls start again while it fails because a port was taken. A
+// reserved port is free until the core binds it, so another socket can get it
+// first. start must allocate new ports on every call.
+func RetryPortTaken[T any](start func() (T, error)) (T, error) {
+	for attempt := 1; ; attempt++ {
+		inst, err := start()
+		if err == nil || attempt == startAttempts || !portTaken(err) {
+			return inst, err
+		}
+	}
+}
+
+// portTaken matches the text because Ferrum reports its errors only as text.
+func portTaken(err error) bool {
+	return strings.Contains(strings.ToLower(err.Error()), "address already in use")
 }
 
 // WaitForSocks returns once the socks inbound on port accepts.

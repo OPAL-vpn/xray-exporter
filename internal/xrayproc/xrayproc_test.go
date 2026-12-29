@@ -423,3 +423,39 @@ func TestAllocatePortsDNSPortIsFreeForUDP(t *testing.T) {
 		conn.Close()
 	}
 }
+
+func TestRetryPortTaken(t *testing.T) {
+	held, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("take a udp port: %v", err)
+	}
+	defer held.Close()
+	_, taken := net.ListenPacket("udp", held.LocalAddr().String())
+	if taken == nil {
+		t.Fatal("a held port was bound twice")
+	}
+
+	other := errors.New("invalid config")
+	cases := []struct {
+		name  string
+		errs  []error // one per call; the last one is the result
+		calls int
+	}{
+		{"free", []error{nil}, 1},
+		{"taken once", []error{taken, nil}, 2},
+		{"always taken", []error{taken, taken, taken}, 3},
+		{"another failure", []error{other}, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			_, err := xrayproc.RetryPortTaken(func() (int, error) {
+				calls++
+				return calls, tc.errs[min(calls, len(tc.errs))-1]
+			})
+			if calls != tc.calls || err != tc.errs[len(tc.errs)-1] {
+				t.Errorf("calls = %d, error = %v, want %d, %v", calls, err, tc.calls, tc.errs[len(tc.errs)-1])
+			}
+		})
+	}
+}
