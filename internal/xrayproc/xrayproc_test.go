@@ -398,3 +398,64 @@ func TestFreePort(t *testing.T) {
 	}
 	defer ln.Close()
 }
+
+// The kernel keeps separate port spaces for TCP and UDP, so a port that is free
+// for TCP may be taken for UDP, which is what the DNS inbound binds.
+func TestAllocatePortsDNSPortIsFreeForUDP(t *testing.T) {
+	// Enough taken ports that a reservation blind to UDP hits one of them.
+	for range 1000 {
+		conn, err := net.ListenPacket("udp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatalf("take a udp port: %v", err)
+		}
+		t.Cleanup(func() { conn.Close() })
+	}
+
+	for range 300 {
+		ports, err := xrayproc.AllocatePorts()
+		if err != nil {
+			t.Fatalf("AllocatePorts: %v", err)
+		}
+		conn, err := net.ListenPacket("udp", fmt.Sprintf("127.0.0.1:%d", ports.DNS))
+		if err != nil {
+			t.Fatalf("bind dns port %d: %v", ports.DNS, err)
+		}
+		conn.Close()
+	}
+}
+
+func TestRetryPortTaken(t *testing.T) {
+	held, err := net.ListenPacket("udp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("take a udp port: %v", err)
+	}
+	defer held.Close()
+	_, taken := net.ListenPacket("udp", held.LocalAddr().String())
+	if taken == nil {
+		t.Fatal("a held port was bound twice")
+	}
+
+	other := errors.New("invalid config")
+	cases := []struct {
+		name  string
+		errs  []error // one per call; the last one is the result
+		calls int
+	}{
+		{"free", []error{nil}, 1},
+		{"taken once", []error{taken, nil}, 2},
+		{"always taken", []error{taken, taken, taken}, 3},
+		{"another failure", []error{other}, 1},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			_, err := xrayproc.RetryPortTaken(func() (int, error) {
+				calls++
+				return calls, tc.errs[min(calls, len(tc.errs))-1]
+			})
+			if calls != tc.calls || err != tc.errs[len(tc.errs)-1] {
+				t.Errorf("calls = %d, error = %v, want %d, %v", calls, err, tc.calls, tc.errs[len(tc.errs)-1])
+			}
+		})
+	}
+}

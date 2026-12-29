@@ -60,6 +60,10 @@ type Instance struct {
 // inbound accepts. An error that is not ErrUnavailable is Ferrum's verdict on
 // the config.
 func (c Core) Start(ctx context.Context, raw []byte) (*Instance, error) {
+	return xrayproc.RetryPortTaken(func() (*Instance, error) { return c.start(ctx, raw) })
+}
+
+func (c Core) start(ctx context.Context, raw []byte) (*Instance, error) {
 	ports, err := xrayproc.AllocatePorts()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrUnavailable, err)
